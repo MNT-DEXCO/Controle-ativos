@@ -539,7 +539,12 @@
   <section id="page-cadastro-motor" class="page">
     <h2 id="title-motor" class="form-title">Lançar Ativo Motor</h2>
     <input type="hidden" id="mt-id-original">
-    <input type="hidden" id="mt-historico-target">
+    <input type="hidden" id="mt-tag-origem">
+    <div id="mt-contexto-tag" class="form-box hidden">
+      <div class="form-box-title">Equipamento selecionado</div>
+      <strong id="mt-contexto-codigo"></strong>
+      <div id="mt-contexto-detalhes" class="info"></div>
+    </div>
     <div class="form-box">
       <div class="form-box-title">⚙️ Identificação do Motor</div>
       <label>Código do Motor (FR ou FA)</label>
@@ -554,6 +559,7 @@
       <div class="form-box-title">📊 Status Operacional</div>
       <label>Status do Motor</label>
       <select id="mt-status" onchange="atualizarInterfaceMotor()">
+        <option value="" disabled hidden>Selecione o status</option>
         <option value="reserva">Em Estoque (Reserva)</option>
         <option value="atual">Em Operação (Instalado)</option>
         <option value="manutencao">Em Manutenção</option>
@@ -1259,11 +1265,17 @@ function excluirEquipamento(tag) {
   toast(`TAG ${tag} excluído.`, "sucesso");
 }
 
-function abrirCadastroMotor() {
+function abrirCadastroMotor(tagOrigem = "") {
+  const eq = equipamentos.find(e => e.tag === tagOrigem);
+  if (tagOrigem && !eq) return toast("Este TAG já não está disponível. Atualize a lista.", "erro");
   showPage("page-cadastro-motor");
-  document.getElementById("title-motor").innerText = "Lançar Ativo Motor";
+  document.getElementById("title-motor").innerText = tagOrigem ? "Adicionar motor" : "Lançar Ativo Motor";
   document.getElementById("mt-id-original").value = "";
-  document.getElementById("mt-historico-target").value = "";
+  document.getElementById("mt-tag-origem").value = tagOrigem;
+  document.getElementById("mt-contexto-tag").classList.toggle("hidden", !tagOrigem);
+  document.getElementById("mt-contexto-codigo").textContent = tagOrigem;
+  document.getElementById("mt-contexto-detalhes").textContent = eq
+    ? [eq.area, eq.descricao].filter(Boolean).join(" · ") : "";
   
   ["mt-id","mt-serial","mt-local","mt-notes","mt-fornecedor","mt-nota-manutencao", "mt-data-prevista"].forEach(id => document.getElementById(id).value = "");
   
@@ -1273,7 +1285,7 @@ function abrirCadastroMotor() {
   document.getElementById("mt-serial").readOnly = false;
   document.getElementById("mt-serial-scan-btn").style.display = "flex";
   document.getElementById("preview-mt").style.display = "none";
-  document.getElementById("mt-status").value = "atual";
+  document.getElementById("mt-status").value = tagOrigem ? "" : "atual";
   fotoMotorTemp = "";
   atualizarInterfaceMotor();
 }
@@ -1295,20 +1307,13 @@ function editarMotor(idMotor) {
   }
 }
 
-function abrirCadastroReservaParaTag(tag) {
-  abrirCadastroMotor();
-  document.getElementById("title-motor").innerText = `➕ Associar Histórico ao TAG ${tag}`;
-  document.getElementById("mt-historico-target").value = tag;
-  document.getElementById("mt-status").value = "reserva";
-  atualizarInterfaceMotor();
-}
-
 function atualizarInterfaceMotor() {
   const st = document.getElementById("mt-status").value;
+  const escolherTag = st === "atual" && !document.getElementById("mt-tag-origem").value;
   document.getElementById("box-reserva").classList.toggle("hidden", st !== "reserva");
-  document.getElementById("box-operacao").classList.toggle("hidden", st !== "atual");
+  document.getElementById("box-operacao").classList.toggle("hidden", !escolherTag);
   document.getElementById("box-manutencao").classList.toggle("hidden", st !== "manutencao");
-  if (st === "atual") popularTagsParaVinculo();
+  if (escolherTag) popularTagsParaVinculo();
   if (st === "manutencao") carregarFornecedores();
 }
 
@@ -1329,11 +1334,12 @@ function buscarDadosMotor(id) {
 
   document.getElementById("mt-id").value = m.id;
   document.getElementById("mt-serial").value = m.serial || "";
-  document.getElementById("mt-status").value = m.tipo || "reserva";
+  const tagOrigem = document.getElementById("mt-tag-origem").value;
+  if (!tagOrigem) document.getElementById("mt-status").value = m.tipo || "reserva";
   document.getElementById("mt-local").value = m.localEstoque || "";
   document.getElementById("mt-notes").value = m.notes || m.notas || "";
 
-  if (m.tipo === "atual") {
+  if (m.tipo === "atual" && !tagOrigem) {
     const eq = equipamentos.find(e => e.tag === m.tagVinculado);
     if (eq) {
       const macro = acharMacroPorSubarea(eq.area) || "Linha";
@@ -1369,22 +1375,34 @@ async function salvarMotor() {
   const tipo = document.getElementById("mt-status").value;
   const local = document.getElementById("mt-local").value.trim();
   const notes = document.getElementById("mt-notes").value.trim();
-  const tagVinculo = document.getElementById("mt-tag-vinculo").value;
-  const histTarget = document.getElementById("mt-historico-target").value;
+  const tagOrigem = document.getElementById("mt-tag-origem").value;
+  const tagVinculo = tagOrigem || document.getElementById("mt-tag-vinculo").value;
   const now = new Date().toISOString();
 
   const temFrFa = /^(FR|FA)\d{4}$/.test(id);
   const temSerial = !!serial;
   if (!temFrFa && !temSerial) return alert("Insira FR/FA válido ou Serializado.");
   if (!temFrFa && temSerial) id = serial.toUpperCase();
+  if (!tipo) return alert("Selecione o status do motor.");
+  if (tagOrigem && !equipamentos.some(e => e.tag === tagOrigem)) return alert("O TAG do cartão já não está disponível.");
+  if (tagOrigem && tipo === "reserva" && !local) return alert("Informe a localização do motor no estoque.");
   if (tipo === "atual" && !tagVinculo) return alert("Defina em qual TAG este motor está rodando.");
 
+  const motorAnterior = tipo === "atual" && motores.find(m =>
+    m.tipo === "atual" && m.tagVinculado === tagVinculo && m.id !== id && m.id !== idOriginal
+  );
+  if (tagOrigem && motorAnterior && !confirm(`O motor ${motorAnterior.id} está em operação no TAG ${tagOrigem}. Substituir por ${id} e enviar ${motorAnterior.id} ao estoque?`)) return;
+
+  const fotoFinal = fotoMotorTemp;
+  const operador = getOperador();
+  const empresa = document.getElementById("mt-fornecedor").value.trim();
+  const nota = document.getElementById("mt-nota-manutencao").value.trim();
+  const dataEnvio = document.getElementById("mt-data-envio").value || now.split("T")[0];
+  const dataPrevista = document.getElementById("mt-data-prevista").value;
   fecharForms();
   toast(`Processando ativo ${id}...`);
 
-  try {
-    const fotoFinal = fotoMotorTemp; 
-    const old = motores.find(m => m.id === (idOriginal || id));
+  function registrarMovimentacao(escrita, old, anteriorNoTag) {
     let motor = old ? { ...old } : {
       id, serial, fotoPlaca: fotoFinal || "", tipo: "reserva", tagVinculado: "", localEstoque: "",
       notas: "", notes: "", dataInstalacao: "", dataSaidaVaga: "", dataEntradaEstoque: "", dataSaidaEstoque: "",
@@ -1392,11 +1410,10 @@ async function salvarMotor() {
     };
 
     if (idOriginal && id !== idOriginal) {
-      await db.collection("motores").doc(idOriginal).delete();
+      escrita.delete(db.collection("motores").doc(idOriginal));
       equipamentos.forEach(eq => {
         if (eq.historico && eq.historico.includes(idOriginal)) {
-          eq.historico = eq.historico.map(h => h === idOriginal ? id : h);
-          db.collection("equipamentos").doc(eq.tag).set(eq);
+          escrita.update(db.collection("equipamentos").doc(eq.tag), { historico: eq.historico.map(h => h === idOriginal ? id : h) });
         }
       });
       motor.id = id;
@@ -1404,7 +1421,7 @@ async function salvarMotor() {
 
     motor.serial = serial;
     if (fotoFinal) motor.fotoPlaca = fotoFinal;
-    motor.historicoMovimentacoes = motor.historicoMovimentacoes || [];
+    motor.historicoMovimentacoes = [...(motor.historicoMovimentacoes || [])];
     const tipoAntigo = motor.tipo;
     const tagAntiga = motor.tagVinculado;
 
@@ -1412,7 +1429,7 @@ async function salvarMotor() {
       if (tipoAntigo !== "atual" || tagAntiga !== tagVinculo) {
         motor.dataInstalacao = now;
         if (tipoAntigo === "reserva") motor.dataSaidaEstoque = now;
-        motor.historicoMovimentacoes.push({ data: now, status: "atual", descricao: `Instalado em operação no TAG ${tagVinculo}. [Téc: ${getOperador()}]` });
+        motor.historicoMovimentacoes.push({ data: now, status: "atual", descricao: `Instalado em operação no TAG ${tagVinculo}. [Téc: ${operador}]` });
       }
       motor.tipo = "atual";
       motor.tagVinculado = tagVinculo;
@@ -1420,17 +1437,13 @@ async function salvarMotor() {
       motor.notas = "";
       motor.notes = "";
 
-      const anteriorNoTag = motores.find(m => m.tagVinculado === tagVinculo && m.tipo === "atual" && m.id !== id);
       if (anteriorNoTag) {
-        const h = anteriorNoTag.historicoMovimentacoes || [];
-        h.push({ data: now, status: "reserva", descricao: `Sacado da vaga ${tagVinculo} por substituição. Retornou ao estoque. [Téc: ${getOperador()}]` });
-        await db.collection("motores").doc(anteriorNoTag.id).set({ ...anteriorNoTag, tipo: "reserva", tagVinculado: "", localEstoque: "Retorno de substituição", dataSaidaVaga: now, dataEntradaEstoque: now, historicoMovimentacoes: h });
-      }
-
-      const eq = equipamentos.find(e => e.tag === tagVinculo);
-      if (eq) {
-        eq.historico = eq.historico || [];
-        if (!eq.historico.includes(id)) { eq.historico.push(id); await db.collection("equipamentos").doc(eq.tag).set(eq); }
+        const movimento = { data: now, status: "reserva", descricao: `Sacado da vaga ${tagVinculo} por substituição. Retornou ao estoque. [Téc: ${operador}]` };
+        escrita.update(db.collection("motores").doc(anteriorNoTag.id), {
+          tipo: "reserva", tagVinculado: "", localEstoque: "Retorno de substituição",
+          dataSaidaVaga: now, dataEntradaEstoque: now,
+          historicoMovimentacoes: firebase.firestore.FieldValue.arrayUnion(movimento)
+        });
       }
     } else {
       if (tipoAntigo === "atual") motor.dataSaidaVaga = now;
@@ -1440,29 +1453,48 @@ async function salvarMotor() {
       if (tipoAntigo !== tipo || (tipo === "reserva" && motor.localEstoque !== local)) {
         let msg = tipo === "manutencao" ? "Enviado para Reparo Externo/Manutenção." : `Movido para o Estoque no endereço [${local}].`;
         if (tipoAntigo === "atual" && tagAntiga) msg = tipo === "manutencao" ? `Retirado do TAG ${tagAntiga} para Manutenção.` : `Retirado do TAG ${tagAntiga} e alocado no estoque [${local}].`;
-        motor.historicoMovimentacoes.push({ data: now, status: tipo, descricao: `${msg} [Téc: ${getOperador()}]`, nota: tipo === "manutencao" ? notes : "" });
+        motor.historicoMovimentacoes.push({ data: now, status: tipo, descricao: `${msg} [Téc: ${operador}]`, nota: tipo === "manutencao" ? notes : "" });
       }
 
       motor.tipo = tipo; motor.tagVinculado = ""; motor.localEstoque = tipo === "reserva" ? local : "";
       motor.notas = tipo === "manutencao" ? notes : ""; motor.notes = tipo === "manutencao" ? notes : "";
-
-      if (histTarget) {
-        const eq = equipamentos.find(e => e.tag === histTarget);
-        if (eq) {
-          eq.historico = eq.historico || [];
-          if (!eq.historico.includes(id)) { eq.historico.push(id); await db.collection("equipamentos").doc(eq.tag).set(eq); }
-        }
-      }
     }
 
-    await db.collection("motores").doc(id).set(motor);
+    const tagHistorico = tipo === "atual" ? tagVinculo : tagOrigem;
+    if (tagHistorico) {
+      const associados = anteriorNoTag ? [anteriorNoTag.id, id] : [id];
+      escrita.update(db.collection("equipamentos").doc(tagHistorico), {
+        historico: firebase.firestore.FieldValue.arrayUnion(...associados)
+      });
+    }
+    escrita.set(db.collection("motores").doc(id), motor);
+    return tipoAntigo;
+  }
+
+  try {
+    let tipoAntigo;
+    if (tagOrigem && tipo === "atual") {
+      tipoAntigo = await db.runTransaction(async tx => {
+        const eq = await tx.get(db.collection("equipamentos").doc(tagOrigem));
+        if (!eq.exists) throw new Error("O TAG do cartão já não está disponível.");
+        // As leituras detectam se outro operador ocupou a vaga durante a gravação.
+        const ids = new Set([...(eq.data().historico || []), id]);
+        if (motorAnterior) ids.add(motorAnterior.id);
+        const docs = await Promise.all([...ids].map(chave => tx.get(db.collection("motores").doc(chave))));
+        const ativos = docs.filter(d => d.exists).map(d => ({ ...d.data(), id: d.id }));
+        const ocupantes = ativos.filter(m => m.tipo === "atual" && m.tagVinculado === tagOrigem && m.id !== id);
+        if (ocupantes.length > 1 || ocupantes[0]?.id !== motorAnterior?.id) {
+          throw new Error("A ocupação do TAG mudou. Confira o cartão antes de gravar novamente.");
+        }
+        return registrarMovimentacao(tx, ativos.find(m => m.id === id), ocupantes[0]);
+      });
+    } else {
+      const lote = db.batch();
+      tipoAntigo = registrarMovimentacao(lote, motores.find(m => m.id === (idOriginal || id)), motorAnterior);
+      await lote.commit();
+    }
 
     if (tipo === "manutencao") {
-      const empresa = document.getElementById("mt-fornecedor").value.trim();
-      const nota = document.getElementById("mt-nota-manutencao").value.trim();
-      const dataEnvio = document.getElementById("mt-data-envio").value || now.split("T")[0];
-      const dataPrevista = document.getElementById("mt-data-prevista").value;
-      
       const ref = db.collection("equipamentos_reparo").doc(id);
       const docReparo = await ref.get();
       
@@ -1494,7 +1526,7 @@ async function salvarMotor() {
             const dataHoje = now.split('T')[0];
             const novosEventos = [...(eqReparo.eventos || []), {
                 data: now,
-                descricao: `Retorno registado automaticamente via Gestão de Ativos. Movido para ${tipo === 'atual' ? 'Operação' : 'Estoque'}. [Téc: ${getOperador()}]`
+                descricao: `Retorno registado automaticamente via Gestão de Ativos. Movido para ${tipo === 'atual' ? 'Operação' : 'Estoque'}. [Téc: ${operador}]`
             }];
             await refReparo.update({
                 status: 'concluido',
@@ -1511,7 +1543,10 @@ async function salvarMotor() {
     }
   } catch (e) {
     console.error(e);
-    toast(`Erro ao gravar ativo ${id}.`, "erro");
+    const detalhe = tagOrigem && tipo === "atual" && (e.code === "unavailable" || !navigator.onLine)
+      ? "Conecte-se à rede para conferir a vaga e tente novamente."
+      : e.message || "";
+    toast(`Erro ao gravar ativo ${id}. ${detalhe}`.trim(), "erro");
   }
 }
 
@@ -1640,7 +1675,7 @@ function cardEquipamento(eq, i, busca) {
     });
     html += `</div>`;
   }
-  html += `<button class="secondary-btn" style="width:100%;margin-top:6px" onclick="abrirCadastroReservaParaTag('${arg(eq.tag)}')">➕ Associar Motor Existente ao Histórico</button></div>`;
+  html += `<button class="secondary-btn" style="width:100%;margin-top:6px" onclick="abrirCadastroMotor('${esc(arg(eq.tag))}')">➕ Adicionar motor</button></div>`;
   return html;
 }
 

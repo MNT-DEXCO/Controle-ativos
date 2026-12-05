@@ -421,6 +421,8 @@
       #btn-scroll-top { bottom: 65px; right: 15px; width: 44px; height: 44px; font-size: 20px; }
       .install-banner { bottom: 65px; }
     }
+    .info-longa { display:block; min-width:0; max-width:100%; overflow-wrap:anywhere; }
+    .info.info-longa strong { display:block; width:auto; margin-bottom:3px; }
   </style>
 </head>
 <body>
@@ -1713,7 +1715,8 @@ function cardMotorDentro(m, cls, label, photos="", tagContext="") {
     <div class="status ${cls}">${label}</div>
     <div class="info"><strong>Código:</strong> ${esc(codigo)}</div>
     <div class="info"><strong>Serializado:</strong> ${esc(m.serial || "-")}</div>
-    ${m.denominacaoTecnica ? `<div class="info"><strong>Informação técnica:</strong> ${esc(m.denominacaoTecnica)}</div>` : ""}
+    ${m.denominacaoTecnica ? `<div class="info info-longa"><strong>Informação técnica:</strong> ${esc(m.denominacaoTecnica)}</div>` : ""}
+    ${m.observacaoSap ? `<div class="info info-longa"><strong>Observação SAP:</strong> ${esc(m.observacaoSap)}</div>` : ""}
     ${m.tipo === "manutencao" ? `<div class="info"><strong>Anotações:</strong> ${esc(m.notes || m.notas || "-")}</div>` : m.tipo === "reserva" ? `<div class="info"><strong>Localização:</strong> ${esc(m.localEstoque || "N/A")}</div>` : ""}
     ${data.join("")}
     ${photos}
@@ -2133,63 +2136,170 @@ async function executarExportacaoPDFLote() {
   toast("PDF Lote gerado com sucesso!", "sucesso");
 }
 
-function lerLinhasSap(workbook) {
-  const colunas = ["equipamento", "id tecn", "denominacao do objeto tecnico"];
-  const resultado = [];
-  let abasSap = 0;
-  let abasPreenchidas = 0;
-  for (const nome of workbook.SheetNames) {
-    const linhas = XLSX.utils.sheet_to_json(workbook.Sheets[nome], {header: 1, raw: false, defval: ""});
-    const inicio = linhas.findIndex(linha => linha.some(valor => String(valor).trim()));
-    if (inicio < 0) continue;
-    abasPreenchidas++;
-    const cab = linhas[inicio].map(v => String(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\./g, "").trim().replace(/\s+/g, " "));
-    if (!cab.includes(colunas[1]) && !cab.includes(colunas[2])) continue;
-    if (!colunas.every(c => cab.filter(v => v === c).length === 1)) throw Error("Confira os três cabeçalhos SAP.");
-    abasSap++;
-    const indices = colunas.map(c => cab.indexOf(c));
-    linhas.slice(inicio + 1).forEach((linha, i) => {
-      if (!linha.some(v => String(v).trim())) return;
-      const [serial, codigo, denominacaoTecnica] = indices.map(j => String(linha[j] ?? "").trim());
-      const id = codigo.toUpperCase().replace(/[ -]/g, "");
-      resultado.push({id, serial, denominacaoTecnica, origem: nome + " · " + (inicio + i + 2)});
-    });
-  }
-  if (abasSap && abasSap !== abasPreenchidas) throw Error("O arquivo combina abas SAP e de outro formato. Selecione uma planilha de um único formato.");
-  return abasSap ? resultado : null;
+function chaveSap(valor) {
+  return String(valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-function prepararPreviaSap(linhas, cadastros) {
-  const frequencia = new Map();
-  const existentes = new Map(cadastros.map(m => [m.id.toUpperCase(), m]));
-  const donos = new Map(cadastros.map(m => [String(m.serial || m.id), m.id]));
-  for (const linha of linhas) frequencia.set(linha.id, (frequencia.get(linha.id) || 0) + 1);
-  const gravar = [];
-  const revisao = [];
-  const detalhes = [];
-  const seriais = new Map();
-  for (const linha of linhas) seriais.set(linha.serial, (seriais.get(linha.serial) || 0) + 1);
-  let novos = 0, iguais = 0;
-  for (const linha of linhas) {
-    const {id, serial, denominacaoTecnica, origem} = linha;
-    const antigo = existentes.get(id);
-    let motivo = "";
-    if (!/^(FR|FA)\d{4}$/.test(id) || !/^\d+$/.test(serial) || !denominacaoTecnica) motivo = "Dados inválidos ou incompletos";
-    else if (frequencia.get(id) > 1) motivo = "FR/FA repetido";
-    else if (seriais.get(serial) > 1 || (donos.has(serial) && donos.get(serial) !== antigo?.id)) motivo = "Serializado já associado";
-    const antes = String(antigo?.serial || "");
-    const descricaoAntes = antigo?.denominacaoTecnica || "";
-    if (!motivo && antigo && antes === serial && descricaoAntes === denominacaoTecnica) { iguais++; continue; }
-    const acao = motivo || (antigo ? "Atualizar" : "Criar");
-    const tr = "<tr>" + [acao, origem, id, antes || "—", serial, denominacaoTecnica].map(v => "<td>" + esc(v) + "</td>").join("") + "</tr>";
-    if (motivo) { revisao.push(tr); continue; }
-    detalhes.push(tr);
-    if (!antigo) novos++;
-    gravar.push({id: antigo?.id || id, serial, denominacaoTecnica, existe: !!antigo, antes, descricaoAntes});
+function lerLinhasSap(workbook) {
+  const descricao = ["denominacao do objeto tecnico", "descricao do objeto tecnico", "description of technical object"];
+  const camposSap = [
+    ["equipamento", "equipam", "equipment"],
+    ["id tecn", "techid", "n ident tecnica", "no ident tecnica", "n de identificacao tecnica",
+      "no de identificacao tecnica", "identificacao tecnica", "technical identification no"],
+    descricao, ["localizacao", "campo de ordenacao", "campo ordenacao", "sort field"]
+  ];
+  const camposInventario = [
+    ["n serializado", "no serializado", "numero serializado"],
+    ["codigo motor", "codigo do motor"],
+    descricao, ["tag atual"], ["endereco de estoque"], ["status atual"]
+  ];
+  const resultado = [];
+  let sap = 0, preenchidas = 0;
+  for (const nome of workbook.SheetNames) {
+    const linhas = XLSX.utils.sheet_to_json(workbook.Sheets[nome], {header:1, raw:false, defval:"", blankrows:true});
+    if (!linhas.some(l => l.some(v => String(v).trim()))) continue;
+    preenchidas++;
+    const abaInventario = chaveSap(nome) === "inventario ativos";
+    const cabecalhos = linhas.map(linha => linha.map(chaveSap));
+    const identificaInventario = cab => {
+      const identificadores = camposInventario.slice(0, 2)
+        .filter(opcoes => cab.some(c => opcoes.includes(c))).length;
+      return identificadores === 2 || (abaInventario && identificadores === 1);
+    };
+    const pos = cabecalhos.findIndex(cab =>
+      identificaInventario(cab) ||
+      camposSap.slice(0, 3).filter(opcoes => cab.some(c => opcoes.includes(c))).length >= 2
+    );
+    if (pos < 0) {
+      if (["inventario ativos", "inventario ih08"].includes(chaveSap(nome)))
+        throw Error("Cabeçalhos de inventário ausentes na aba " + nome + ".");
+      continue;
+    }
+    const cab = cabecalhos[pos];
+    const inventario = identificaInventario(cab);
+    const campos = inventario ? camposInventario : camposSap;
+    const idx = campos.map(opcoes => cab.findIndex(c => opcoes.includes(c)));
+    if (idx.slice(0,3).includes(-1) || campos.some(opcoes => cab.filter(c => opcoes.includes(c)).length > 1))
+      throw Error("Cabeçalhos incompletos ou ambíguos na aba " + nome +
+        (inventario ? ". Confira Nº Serializado, Código Motor e descrição." :
+          ". Confira Equipamento, identificação técnica e descrição."));
+    sap++;
+    linhas.slice(pos+1).forEach((linha,i) => {
+      if (!linha.some(v => String(v).trim())) return;
+      const [serial,codigo,denominacaoTecnica,localPrincipal,estoque,status] = idx.map(j => {
+        const valor = String(linha[j] ?? "").trim();
+        return valor === "-" ? "" : valor;
+      });
+      const local = !inventario || chaveSap(status) === "operacao" ? localPrincipal :
+        chaveSap(status) === "estoque" ? estoque : "";
+      resultado.push({serial, id:codigo.toUpperCase().replace(/[\s-]/g,""), denominacaoTecnica, local, origem:nome+" · "+(pos+i+2)});
+    });
   }
-  const resumo = novos + " novos · " + (gravar.length - novos) + " atualizações · " + iguais + " sem alteração · " + revisao.length + " linhas para revisão (ignoradas)";
-  const html = "<p>" + resumo + "</p><table class='preview-table'><tr><th>Ação</th><th>Aba / linha</th><th>FR/FA</th><th>Serial atual</th><th>Serial SAP</th><th>Denominação SAP</th></tr>" + revisao.concat(detalhes).join("") + "</table>";
-  return {gravar, html};
+  if (sap && sap !== preenchidas) throw Error("Arquivo com formatos misturados.");
+  return sap ? resultado : null;
+}
+
+function indiceSap(lista, chave) {
+  const mapa = new Map();
+  for (const item of lista) {
+    const k = chave(item);
+    if (!k) continue;
+    if (!mapa.has(k)) mapa.set(k, []);
+    mapa.get(k).push(item);
+  }
+  return mapa;
+}
+
+function estadoSap(m) {
+  return JSON.stringify(["serial","denominacaoTecnica","tipo","tagVinculado","localEstoque","observacaoSap"].map(k => String(m[k] || "")));
+}
+
+function prepararPreviaSap(linhas, motoresBase, vagas, reparos = new Set()) {
+  const codigo = v => String(v || "").toUpperCase().replace(/[\s-]/g,"");
+  const existentes = indiceSap(motoresBase,m => codigo(m.id));
+  const seriais = indiceSap(motoresBase,m => String(m.serial || m.id));
+  const idsEntrada = indiceSap(linhas,l => l.id);
+  const seriaisEntrada = indiceSap(linhas,l => l.serial);
+  const locais = indiceSap(linhas,l => l.local.toUpperCase());
+  const tags = indiceSap(vagas,e => String(e.tag || e.id).toUpperCase());
+  const ocupantes = indiceSap(motoresBase.filter(m => m.tipo === "atual"),m => m.tagVinculado);
+  const gravar = [], revisao = [], detalhes = [];
+  let iguais = 0;
+  for (const l of linhas) {
+    const candidatos = existentes.get(l.id) || [];
+    const m = candidatos[0] || {};
+    const id = m.id || l.id;
+    const destino = l.local.toUpperCase();
+    const vagasLocal = tags.get(destino) || [];
+    let problema = "", aviso = "", movimento = "";
+    const dados = {};
+    if (!/^(FR|FA)\d{4}$/.test(l.id) && !(m.id && l.id === l.serial && /^\d+$/.test(l.id))) problema = "Identificação sem FR/FA reconhecido";
+    else if (!/^\d+$/.test(l.serial)) problema = "Serializado ausente ou inválido";
+    else if (candidatos.length > 1 || idsEntrada.get(l.id).length > 1) problema = "Identificação repetida";
+    else if (seriaisEntrada.get(l.serial).length > 1 || (seriais.get(l.serial)||[]).some(outro => outro.id !== id)) problema = "Serializado já associado";
+    if (String(m.serial || "") !== l.serial) dados.serial = l.serial;
+    if (l.denominacaoTecnica && l.denominacaoTecnica !== m.denominacaoTecnica) dados.denominacaoTecnica = l.denominacaoTecnica;
+    let tagId = "", novoTag = "";
+    if (vagasLocal.length) {
+      const vaga = vagasLocal[0];
+      novoTag = vaga.tag || vaga.id;
+      tagId = vaga.id;
+      const outros = (ocupantes.get(novoTag)||[]).filter(o => o.id !== id);
+      if (vagasLocal.length > 1) aviso = "TAG ambíguo";
+      else if (locais.get(destino).length > 1) aviso = "Mesmo TAG indicado para " + locais.get(destino).map(x=>x.id).join(", ");
+      else if (outros.length) aviso = "Vaga ocupada por " + outros.map(o=>o.id).join(", ");
+      else if (m.tipo !== "atual" || m.tagVinculado !== novoTag) movimento = "atual";
+    } else if (/^C\d+-B(?:OX)?\d+-P\d+$/.test(destino)) {
+      if (m.tipo !== "reserva" || m.localEstoque !== destino) movimento = "reserva";
+    } else if (destino && (/\bAG[- ]|\d+M\d+|OFICINA|^C\d/i.test(destino))) aviso = "Localização a conferir";
+    if (movimento && (m.tipo === "manutencao" || reparos.has(id))) aviso = "Conferir reparo antes de movimentar";
+    if (aviso) movimento = "";
+    if (l.local && (aviso || (!vagasLocal.length && !/^C\d+-B(?:OX)?\d+-P\d+$/.test(destino))) && m.observacaoSap !== l.local)
+      dados.observacaoSap = l.local;
+    const pendente = !problema && (!m.id || movimento || Object.keys(dados).length);
+    if (pendente) gravar.push({id, dados, existe:!!m.id, antes:estadoSap(m), movimento, novoTag, tagId, destino});
+    if (!pendente && !aviso && !problema) { iguais++; continue; }
+    const acao = problema ? "Ignorar" : movimento === "atual" ? "Instalar no TAG" : movimento === "reserva" ? "Colocar em estoque" : pendente ? (m.id ? "Atualizar cadastro" : "Criar cadastro") : "Conferir";
+    const atual = [m.tipo,m.tagVinculado,m.localEstoque].filter(Boolean).join(" · ");
+    const tr = "<tr>" + [acao,l.origem,id,atual,l.serial,l.denominacaoTecnica,l.local,problema || aviso].map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>";
+    (aviso || problema ? revisao : detalhes).push(tr);
+  }
+  const html = "<p>"+gravar.length+" cadastros para gravar · "+iguais+" sem alteração · "+revisao.length+" linhas para conferir</p><p>Em conflitos de localização, o texto SAP é preservado e a movimentação fica para revisão manual.</p><table class='preview-table'><tr><th>Ação</th><th>Aba / linha</th><th>Motor</th><th>Situação atual</th><th>Serial SAP</th><th>Informação técnica</th><th>Localização SAP</th><th>Revisão</th></tr>"+revisao.concat(detalhes).join("")+"</table>";
+  return {gravar,html};
+}
+
+async function gravarItemSap(item) {
+  const ref = db.collection("motores").doc(item.id);
+  await db.runTransaction(async tx => {
+    const doc = await tx.get(ref);
+    const m = doc.data() || {};
+    if (doc.exists !== item.existe || estadoSap(m) !== item.antes) throw Error("Cadastro alterado: " + item.id);
+    const dados = {...item.dados};
+    if (!doc.exists) Object.assign(dados,{id:item.id,tipo:"naoClassificado",tagVinculado:"",historicoMovimentacoes:[]});
+    if (item.movimento) {
+      const reparo = await tx.get(db.collection("equipamentos_reparo").doc(item.id));
+      if (reparo.exists && reparo.data().status !== "concluido") throw Error("Reparo aberto: " + item.id);
+      if (item.movimento === "atual") {
+        const vagaRef = db.collection("equipamentos").doc(item.tagId);
+        const vaga = await tx.get(vagaRef);
+        if (!vaga.exists || (vaga.data().tag || vaga.id) !== item.novoTag) throw Error("TAG alterado: "+item.novoTag);
+        const associados = await Promise.all((vaga.data().historico || []).filter(id=>id!==item.id).map(id=>tx.get(db.collection("motores").doc(id))));
+        if (associados.some(d=>d.exists && d.data().tipo==="atual" && d.data().tagVinculado===item.novoTag)) throw Error("TAG ocupado: "+item.novoTag);
+        tx.update(vagaRef,{historico:firebase.firestore.FieldValue.arrayUnion(item.id)});
+      }
+      const data = new Date().toISOString();
+      dados.tipo = item.movimento;
+      dados.tagVinculado = item.movimento === "atual" ? item.novoTag : "";
+      dados.localEstoque = item.movimento === "reserva" ? item.destino : "";
+      if (m.tipo === "atual") dados.dataSaidaVaga = data;
+      if (item.movimento === "atual") dados.dataInstalacao = data;
+      if (m.tipo === "reserva" && item.movimento === "atual") dados.dataSaidaEstoque = data;
+      if (m.tipo !== "reserva" && item.movimento === "reserva") dados.dataEntradaEstoque = data;
+      dados.historicoMovimentacoes = firebase.firestore.FieldValue.arrayUnion({data,status:item.movimento,descricao:"Importação SAP: "+(m.tagVinculado || m.localEstoque || m.tipo || "Novo cadastro")+" → "+item.destino+". [Téc: "+getOperador()+"]"});
+    }
+    tx.set(ref,dados,{merge:true});
+  });
 }
 
 async function gravarMotoresSap(linhas) {
@@ -2203,19 +2313,10 @@ async function gravarMotoresSap(linhas) {
       const grupo = linhas.slice(feitos, feitos + 25);
       document.getElementById("progress-text").textContent = feitos + " de " + linhas.length + " motores";
       document.getElementById("progress-bar-fill").style.width = (100 * feitos / linhas.length) + "%";
-      await db.runTransaction(async tx => {
-        const refs = grupo.map(item => db.collection("motores").doc(item.id));
-        const docs = await Promise.all(refs.map(ref => tx.get(ref)));
-        grupo.forEach((item, i) => {
-          const doc = docs[i], anterior = doc.data() || {};
-          if (doc.exists !== item.existe || String(anterior.serial || "") !== item.antes || (anterior.denominacaoTecnica || "") !== item.descricaoAntes)
-            throw Error("Cadastro alterado após a prévia: " + item.id);
-          const dados = {serial: item.serial, denominacaoTecnica: item.denominacaoTecnica};
-          if (doc.exists) tx.update(refs[i], dados);
-          else tx.set(refs[i], {...dados, id: item.id, tipo: "naoClassificado", tagVinculado: "", historicoMovimentacoes: []});
-        });
-      });
-      feitos += grupo.length;
+      for (const item of grupo) {
+        await gravarItemSap(item);
+        feitos++;
+      }
     }
     toast(feitos + " motores gravados.", "sucesso");
   } catch (erro) {
@@ -2238,7 +2339,8 @@ function importarPlanilhaCompleta(input) {
       if (linhasSap) {
         const snapshot = await db.collection("motores").get({source: "server"});
         const cadastros = snapshot.docs.map(doc => ({...doc.data(), id: doc.id}));
-        const previa = prepararPreviaSap(linhasSap, cadastros);
+        const [vagas, reparos] = await Promise.all(["equipamentos", "equipamentos_reparo"].map(nome => db.collection(nome).get({source:"server"})));
+        const previa = prepararPreviaSap(linhasSap, cadastros, vagas.docs.map(d => ({...d.data(), id:d.id})), new Set(reparos.docs.filter(d => d.data().status !== "concluido").map(d => d.id)));
         loteExcelPendente = {sap: previa.gravar};
         document.getElementById("preview-excel-content").innerHTML = previa.html;
         document.getElementById("preview-excel-modal").style.display = "flex";

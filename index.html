@@ -2232,7 +2232,7 @@ function prepararPreviaSap(linhas, motoresBase, vagas, reparos = new Set()) {
   const ocupantes = indiceSap(motoresBase.filter(m => m.tipo === "atual"),m => m.tagVinculado);
   const enderecoEstoque = /^C\d+-B(?:OX)?\d+-P\d+$/;
   const destinoAConferir = /^(?:AG[- ](?=[A-Z0-9-]*\d)[A-Z0-9]+(?:-[A-Z0-9]+)*|C\d+-B(?:OX)?\d+)$/;
-  const localizacaoDescritiva = /^(?:(?:reforma )?oficina\b|(?:(?:em|aguardando) )?inventario\b|nao localizad[oa]s?$)/;
+  const localizacaoDescritiva = /^(?:(?:reforma )?oficina\b|(?:(?:em|aguardando) )?inventario\b|(?:estoque|deposito|almoxarifado)\b|(?:nao localizad[oa]s?|nao encontrad[oa]s?|sem localizacao|localizacao desconhecida)$)/;
   const gravar = [], revisao = [], detalhes = [], conflitos = [];
   let iguais = 0;
   for (const l of linhas) {
@@ -2242,8 +2242,8 @@ function prepararPreviaSap(linhas, motoresBase, vagas, reparos = new Set()) {
     const localInformado = l.local.toUpperCase();
     const vagasLocal = tags.get(localInformado) || [];
     const localDescritivo = localizacaoDescritiva.test(chaveSap(l.local)) ? l.local : "";
-    const destino = vagasLocal.length || enderecoEstoque.test(localInformado) || destinoAConferir.test(localInformado)
-      ? localInformado : "";
+    const localDeEstoque = enderecoEstoque.test(localInformado) ? localInformado : localDescritivo;
+    const destino = vagasLocal.length || destinoAConferir.test(localInformado) ? localInformado : localDeEstoque;
     let problema = "", aviso = "", movimento = "";
     const dados = {};
     if (!/^(FR|FA)\d{4}$/.test(l.id) && !(m.id && l.id === l.serial && /^\d+$/.test(l.id))) problema = "Identificação sem FR/FA reconhecido";
@@ -2252,8 +2252,7 @@ function prepararPreviaSap(linhas, motoresBase, vagas, reparos = new Set()) {
     else if (seriaisEntrada.get(l.serial).length > 1 || (seriais.get(l.serial)||[]).some(outro => outro.id !== id)) problema = "Serializado já associado";
     if (String(m.serial || "") !== l.serial) dados.serial = l.serial;
     if (l.denominacaoTecnica && l.denominacaoTecnica !== m.denominacaoTecnica) dados.denominacaoTecnica = l.denominacaoTecnica;
-    if (localDescritivo && m.localizacao !== localDescritivo) dados.localizacao = localDescritivo;
-    else if ((vagasLocal.length || enderecoEstoque.test(destino)) && m.localizacao) dados.localizacao = "";
+    if ((vagasLocal.length || localDeEstoque) && m.localizacao) dados.localizacao = "";
     let tagId = "", novoTag = "";
     if (vagasLocal.length) {
       const vaga = vagasLocal[0];
@@ -2264,8 +2263,8 @@ function prepararPreviaSap(linhas, motoresBase, vagas, reparos = new Set()) {
       else if (locais.get(destino).length > 1) aviso = "Mesmo TAG indicado para " + locais.get(destino).map(x=>x.id).join(", ");
       else if (outros.length) aviso = "Vaga ocupada por " + outros.map(o=>o.id).join(", ");
       else if (m.tipo !== "atual" || m.tagVinculado !== novoTag) movimento = "atual";
-    } else if (enderecoEstoque.test(destino)) {
-      if (m.tipo !== "reserva" || m.localEstoque !== destino) movimento = "reserva";
+    } else if (localDeEstoque) {
+      if (m.tipo !== "reserva" || m.localEstoque !== destino || m.tagVinculado) movimento = "reserva";
     } else if (destino) aviso = "Localização a conferir";
     if (movimento && (m.tipo === "manutencao" || reparos.has(id))) aviso = "Conferir reparo antes de movimentar";
     if (problema || aviso) {

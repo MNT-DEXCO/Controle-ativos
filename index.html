@@ -554,11 +554,14 @@
         <input id="mt-serial" placeholder="Ex: 9482301" oninput="this.value=this.value.replace(/[^0-9A-Za-z]/g,'')" onchange="buscarDadosMotor(this.value)">
         <button id="mt-serial-scan-btn" class="scan-btn" onclick="abrirScanner('mt-serial')">📷</button>
       </div>
+      <label for="mt-info-tecnica">Informação técnica</label>
+      <input id="mt-info-tecnica" type="text" placeholder="Ex.: MR SEW 5,5KW 1730/148RPM">
     </div>
     <div class="form-box">
       <div class="form-box-title">📊 Status Operacional</div>
       <label>Status do Motor</label>
       <select id="mt-status" onchange="atualizarInterfaceMotor()">
+        <option value="naoClassificado" hidden>Não classificado</option>
         <option value="" disabled hidden>Selecione o status</option>
         <option value="reserva">Em Estoque (Reserva)</option>
         <option value="atual">Em Operação (Instalado)</option>
@@ -1277,7 +1280,7 @@ function abrirCadastroMotor(tagOrigem = "") {
   document.getElementById("mt-contexto-detalhes").textContent = eq
     ? [eq.area, eq.descricao].filter(Boolean).join(" · ") : "";
   
-  ["mt-id","mt-serial","mt-local","mt-notes","mt-fornecedor","mt-nota-manutencao", "mt-data-prevista"].forEach(id => document.getElementById(id).value = "");
+  ["mt-id","mt-serial","mt-info-tecnica","mt-local","mt-notes","mt-fornecedor","mt-nota-manutencao", "mt-data-prevista"].forEach(id => document.getElementById(id).value = "");
   
   document.getElementById("mt-data-envio").value = new Date().toISOString().slice(0, 10);
   
@@ -1334,6 +1337,7 @@ function buscarDadosMotor(id) {
 
   document.getElementById("mt-id").value = m.id;
   document.getElementById("mt-serial").value = m.serial || "";
+  document.getElementById("mt-info-tecnica").value = m.denominacaoTecnica || "";
   const tagOrigem = document.getElementById("mt-tag-origem").value;
   if (!tagOrigem) document.getElementById("mt-status").value = m.tipo || "reserva";
   document.getElementById("mt-local").value = m.localEstoque || "";
@@ -1372,6 +1376,7 @@ async function salvarMotor() {
   const idOriginal = document.getElementById("mt-id-original").value;
   let id = document.getElementById("mt-id").value.trim().toUpperCase();
   const serial = document.getElementById("mt-serial").value.trim();
+  const informacaoTecnica = document.getElementById("mt-info-tecnica").value.trim();
   const tipo = document.getElementById("mt-status").value;
   const local = document.getElementById("mt-local").value.trim();
   const notes = document.getElementById("mt-notes").value.trim();
@@ -1420,6 +1425,7 @@ async function salvarMotor() {
     }
 
     motor.serial = serial;
+    motor.denominacaoTecnica = informacaoTecnica;
     if (fotoFinal) motor.fotoPlaca = fotoFinal;
     motor.historicoMovimentacoes = [...(motor.historicoMovimentacoes || [])];
     const tipoAntigo = motor.tipo;
@@ -1607,7 +1613,7 @@ function renderizar() {
 
   if (busca) {
       listaEquip = equipamentos.filter(e => String(e.tag || "").toUpperCase().includes(busca) || String(e.descricao || "").toUpperCase().includes(busca));
-      listaMotores = motores.filter(m => m.id === busca || (m.serial && m.serial.toUpperCase() === busca));
+      listaMotores = motores.filter(m => m.id === busca || (String(m.serial || "").toUpperCase() === busca) || String(m.denominacaoTecnica || "").toUpperCase().includes(busca));
   } else {
       if (areaAtiva === "Estoque") listaMotores = motores.filter(m => m.tipo === "reserva");
       else if (areaAtiva === "Manutenção") listaMotores = motores.filter(m => m.tipo === "manutencao");
@@ -1681,7 +1687,7 @@ function cardEquipamento(eq, i, busca) {
 
 function cardMotorGlobal(m, pesquisa=false) {
   const cls = m.tipo === "manutencao" ? "manutencao" : m.tipo === "atual" ? "atual" : "reserva";
-  const label = m.tipo === "manutencao" ? "🛠️ EM MANUTENÇÃO / REPARO" : m.tipo === "atual" ? `● EM OPERAÇÃO NO TAG ${esc(m.tagVinculado)}` : "○ DISPONÍVEL NO ESTOQUE";
+  const label = m.tipo === "naoClassificado" ? "NÃO CLASSIFICADO" : m.tipo === "manutencao" ? "🛠️ EM MANUTENÇÃO / REPARO" : m.tipo === "atual" ? `● EM OPERAÇÃO NO TAG ${esc(m.tagVinculado)}` : "○ DISPONÍVEL NO ESTOQUE";
   return cardMotorDentro(m, cls, pesquisa ? `🔍 ${label}` : label, gerarGrelhaFotos(m.fotoPlaca, null));
 }
 
@@ -1707,6 +1713,7 @@ function cardMotorDentro(m, cls, label, photos="", tagContext="") {
     <div class="status ${cls}">${label}</div>
     <div class="info"><strong>Código:</strong> ${esc(codigo)}</div>
     <div class="info"><strong>Serializado:</strong> ${esc(m.serial || "-")}</div>
+    ${m.denominacaoTecnica ? `<div class="info"><strong>Informação técnica:</strong> ${esc(m.denominacaoTecnica)}</div>` : ""}
     ${m.tipo === "manutencao" ? `<div class="info"><strong>Anotações:</strong> ${esc(m.notes || m.notas || "-")}</div>` : m.tipo === "reserva" ? `<div class="info"><strong>Localização:</strong> ${esc(m.localEstoque || "N/A")}</div>` : ""}
     ${data.join("")}
     ${photos}
@@ -1955,7 +1962,7 @@ async function gerarPDFMotor(idMotor) {
   y += 8; doc.setFont("helvetica","normal"); doc.setFontSize(10);
   const lines = [
     `Serial: ${m.serial || "Não registrado"}`,
-    `Status: ${m.tipo === "atual" ? "Operação em " + m.tagVinculado : m.tipo === "manutencao" ? "Manutenção" : "Estoque"}`,
+    `Status: ${m.tipo === "naoClassificado" ? "Não classificado" : m.tipo === "atual" ? "Operação em " + m.tagVinculado : m.tipo === "manutencao" ? "Manutenção" : "Estoque"}`,
     `Localização: ${m.tipo === "reserva" ? (m.localEstoque || "N/A") : m.tipo === "atual" ? m.tagVinculado : "-"}`,
     `Notas: ${m.notes || m.notas || "-"}`
   ];
@@ -2018,7 +2025,8 @@ function executarExportacaoExcel() {
     const histTags = equipamentos.filter(e => e.historico && e.historico.includes(m.id)).map(e => e.tag);
     return {
       "Código Motor": /^(FR|FA)\d{4}$/.test(m.id) ? m.id : "-", "Nº Serializado": m.serial || "-",
-      "Status Atual": m.tipo === "atual" ? "Operação" : m.tipo === "reserva" ? "Estoque" : "Manutenção",
+      "Denominação do objeto técnico": m.denominacaoTecnica || "",
+      "Status Atual": m.tipo === "naoClassificado" ? "Não classificado" : m.tipo === "atual" ? "Operação" : m.tipo === "reserva" ? "Estoque" : "Manutenção",
       "TAG Atual": m.tagVinculado || "-", "Data Instalação": m.dataInstalacao ? new Date(m.dataInstalacao).toLocaleString("pt-BR") : "-",
       "Data Saída do Equipamento": m.dataSaidaVaga ? new Date(m.dataSaidaVaga).toLocaleString("pt-BR") : "-",
       "Data Entrada no Estoque": m.dataEntradaEstoque ? new Date(m.dataEntradaEstoque).toLocaleString("pt-BR") : "-",
@@ -2096,7 +2104,7 @@ async function executarExportacaoPDFLote() {
       
       const codigo = /^(FR|FA)\d{4}$/.test(m.id) ? m.id : "-";
       const serial = m.serial || "-";
-      const status = m.tipo === "atual" ? "Operação" : m.tipo === "reserva" ? "Estoque" : "Manutenção";
+      const status = m.tipo === "naoClassificado" ? "Não classificado" : m.tipo === "atual" ? "Operação" : m.tipo === "reserva" ? "Estoque" : "Manutenção";
       const local = m.tipo === "atual" ? m.tagVinculado : (m.tipo === "reserva" ? m.localEstoque : "-");
       
       let data = "";
@@ -2125,6 +2133,96 @@ async function executarExportacaoPDFLote() {
   toast("PDF Lote gerado com sucesso!", "sucesso");
 }
 
+function lerLinhasSap(workbook) {
+  const colunas = ["equipamento", "id tecn", "denominacao do objeto tecnico"];
+  const resultado = [];
+  let abasSap = 0;
+  let abasPreenchidas = 0;
+  for (const nome of workbook.SheetNames) {
+    const linhas = XLSX.utils.sheet_to_json(workbook.Sheets[nome], {header: 1, raw: false, defval: ""});
+    const inicio = linhas.findIndex(linha => linha.some(valor => String(valor).trim()));
+    if (inicio < 0) continue;
+    abasPreenchidas++;
+    const cab = linhas[inicio].map(v => String(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\./g, "").trim().replace(/\s+/g, " "));
+    if (!cab.includes(colunas[1]) && !cab.includes(colunas[2])) continue;
+    if (!colunas.every(c => cab.filter(v => v === c).length === 1)) throw Error("Confira os três cabeçalhos SAP.");
+    abasSap++;
+    const indices = colunas.map(c => cab.indexOf(c));
+    linhas.slice(inicio + 1).forEach((linha, i) => {
+      if (!linha.some(v => String(v).trim())) return;
+      const [serial, codigo, denominacaoTecnica] = indices.map(j => String(linha[j] ?? "").trim());
+      const id = codigo.toUpperCase().replace(/[ -]/g, "");
+      resultado.push({id, serial, denominacaoTecnica, origem: nome + " · " + (inicio + i + 2)});
+    });
+  }
+  if (abasSap && abasSap !== abasPreenchidas) throw Error("O arquivo combina abas SAP e de outro formato. Selecione uma planilha de um único formato.");
+  return abasSap ? resultado : null;
+}
+
+function prepararPreviaSap(linhas, cadastros) {
+  const frequencia = new Map();
+  const existentes = new Map(cadastros.map(m => [m.id.toUpperCase(), m]));
+  const donos = new Map(cadastros.map(m => [String(m.serial || m.id), m.id]));
+  for (const linha of linhas) frequencia.set(linha.id, (frequencia.get(linha.id) || 0) + 1);
+  const gravar = [];
+  const revisao = [];
+  const detalhes = [];
+  const seriais = new Map();
+  for (const linha of linhas) seriais.set(linha.serial, (seriais.get(linha.serial) || 0) + 1);
+  let novos = 0, iguais = 0;
+  for (const linha of linhas) {
+    const {id, serial, denominacaoTecnica, origem} = linha;
+    const antigo = existentes.get(id);
+    let motivo = "";
+    if (!/^(FR|FA)\d{4}$/.test(id) || !/^\d+$/.test(serial) || !denominacaoTecnica) motivo = "Dados inválidos ou incompletos";
+    else if (frequencia.get(id) > 1) motivo = "FR/FA repetido";
+    else if (seriais.get(serial) > 1 || (donos.has(serial) && donos.get(serial) !== antigo?.id)) motivo = "Serializado já associado";
+    const antes = String(antigo?.serial || "");
+    const descricaoAntes = antigo?.denominacaoTecnica || "";
+    if (!motivo && antigo && antes === serial && descricaoAntes === denominacaoTecnica) { iguais++; continue; }
+    const acao = motivo || (antigo ? "Atualizar" : "Criar");
+    const tr = "<tr>" + [acao, origem, id, antes || "—", serial, denominacaoTecnica].map(v => "<td>" + esc(v) + "</td>").join("") + "</tr>";
+    if (motivo) { revisao.push(tr); continue; }
+    detalhes.push(tr);
+    if (!antigo) novos++;
+    gravar.push({id: antigo?.id || id, serial, denominacaoTecnica, existe: !!antigo, antes, descricaoAntes});
+  }
+  const resumo = novos + " novos · " + (gravar.length - novos) + " atualizações · " + iguais + " sem alteração · " + revisao.length + " linhas para revisão (ignoradas)";
+  const html = "<p>" + resumo + "</p><table class='preview-table'><tr><th>Ação</th><th>Aba / linha</th><th>FR/FA</th><th>Serial atual</th><th>Serial SAP</th><th>Denominação SAP</th></tr>" + revisao.concat(detalhes).join("") + "</table>";
+  return {gravar, html};
+}
+
+async function gravarMotoresSap(linhas) {
+  if (!linhas.length) return toast("Nenhuma alteração pendente.");
+  const modal = document.getElementById("progress-modal");
+  let feitos = 0;
+  modal.style.display = "flex";
+  try {
+    while (feitos < linhas.length) {
+      if (!isMaster()) throw Error("Acesso negado.");
+      const grupo = linhas.slice(feitos, feitos + 25);
+      document.getElementById("progress-text").textContent = feitos + " de " + linhas.length + " motores";
+      document.getElementById("progress-bar-fill").style.width = (100 * feitos / linhas.length) + "%";
+      await db.runTransaction(async tx => {
+        const refs = grupo.map(item => db.collection("motores").doc(item.id));
+        const docs = await Promise.all(refs.map(ref => tx.get(ref)));
+        grupo.forEach((item, i) => {
+          const doc = docs[i], anterior = doc.data() || {};
+          if (doc.exists !== item.existe || String(anterior.serial || "") !== item.antes || (anterior.denominacaoTecnica || "") !== item.descricaoAntes)
+            throw Error("Cadastro alterado após a prévia: " + item.id);
+          const dados = {serial: item.serial, denominacaoTecnica: item.denominacaoTecnica};
+          if (doc.exists) tx.update(refs[i], dados);
+          else tx.set(refs[i], {...dados, id: item.id, tipo: "naoClassificado", tagVinculado: "", historicoMovimentacoes: []});
+        });
+      });
+      feitos += grupo.length;
+    }
+    toast(feitos + " motores gravados.", "sucesso");
+  } catch (erro) {
+    alert("Importação interrompida. " + feitos + " motores confirmados. Selecione a planilha novamente para conferir o restante.\n" + erro.message);
+  } finally { modal.style.display = "none"; }
+}
+
 function importarPlanilhaCompleta(input) {
   if (!isMaster()) return toast("Acesso negado.", "erro");
   const file = input.files[0];
@@ -2135,6 +2233,17 @@ function importarPlanilhaCompleta(input) {
     try {
       const data = new Uint8Array(e.target.result);
       const workbook = XLSX.read(data, { type: "array" });
+      input.value = "";
+      const linhasSap = lerLinhasSap(workbook);
+      if (linhasSap) {
+        const snapshot = await db.collection("motores").get({source: "server"});
+        const cadastros = snapshot.docs.map(doc => ({...doc.data(), id: doc.id}));
+        const previa = prepararPreviaSap(linhasSap, cadastros);
+        loteExcelPendente = {sap: previa.gravar};
+        document.getElementById("preview-excel-content").innerHTML = previa.html;
+        document.getElementById("preview-excel-modal").style.display = "flex";
+        return;
+      }
       const updatesEq = [];
       const updatesMt = [];
       const eqMap = new Map(equipamentos.map(e => [e.tag, { ...e }]));
@@ -2228,7 +2337,7 @@ function importarPlanilhaCompleta(input) {
       input.value = ""; 
     } catch (err) {
       console.error(err);
-      toast("Erro ao ler o ficheiro Excel.", "erro");
+      toast("Erro ao ler Excel: " + err.message, "erro");
     }
   };
   reader.readAsArrayBuffer(file);
@@ -2243,8 +2352,11 @@ function cancelarImportacaoExcel() {
 async function confirmarImportacaoExcel() {
   if (!loteExcelPendente) return;
   document.getElementById('preview-excel-modal').style.display = 'none';
-  await executarLote(loteExcelPendente.eqs, loteExcelPendente.mts);
+  const lote = loteExcelPendente;
   loteExcelPendente = null;
+  if (!isMaster()) return toast("Acesso negado.", "erro");
+  if (lote.sap) return gravarMotoresSap(lote.sap);
+  await executarLote(lote.eqs, lote.mts);
 }
 
 function reconhecerSubarea(sheetName) {

@@ -682,10 +682,11 @@
   <div class="login-box" style="max-width: 650px; text-align: center;">
     <h3 style="margin-bottom: 8px;">📊 Pré-visualização da Importação</h3>
     <p style="margin-bottom: 16px; color:#4b5563; font-size:11px;">Analise as modificações que serão enviadas para a nuvem.</p>
-    <div id="preview-excel-content" style="max-height: 45vh; overflow-y: auto; margin-bottom: 16px; background:#fff; border:1px solid var(--border); border-radius:12px;"></div>
+    <div id="preview-excel-status" role="status" style="margin-bottom: 12px;"></div>
+    <div id="preview-excel-content" style="max-height: 45vh; overflow: auto; margin-bottom: 16px; background:#fff; border:1px solid var(--border); border-radius:12px;"></div>
     <div class="btn-group">
-      <button class="save-btn" style="background: #000;" onclick="confirmarImportacaoExcel()">✅ Confirmar e Salvar</button>
-      <button class="cancel-btn" onclick="cancelarImportacaoExcel()">❌ Descartar</button>
+      <button id="preview-excel-save" class="save-btn" style="background: #000;" onclick="confirmarImportacaoExcel()">✅ Confirmar e Salvar</button>
+      <button id="preview-excel-cancel" class="cancel-btn" onclick="cancelarImportacaoExcel()">❌ Descartar</button>
     </div>
   </div>
 </div>
@@ -751,7 +752,7 @@
 <canvas id="qr-helper" width="130" height="130" style="display:none"></canvas>
 
 <input type="file" id="input-backup" accept=".json" style="display:none" onchange="importarBackup(this)">
-<input type="file" id="input-excel-completo" accept=".xlsx,.xls" style="display:none" onchange="importarPlanilhaCompleta(this)">
+<input type="file" id="input-excel-completo" accept=".xlsx,.xls,.xlsm" style="display:none" onchange="importarPlanilhaCompleta(this)">
 
 <div id="toast-container" class="toast-container"></div>
 
@@ -2324,26 +2325,52 @@ async function gravarMotoresSap(linhas) {
   } finally { modal.style.display = "none"; }
 }
 
-function importarPlanilhaCompleta(input) {
+async function comPrazoImportacao(operacao, mensagem) {
+  let prazo;
+  try {
+    return await Promise.race([
+      operacao,
+      new Promise((_, reject) => { prazo = setTimeout(() => reject(new Error(mensagem)), 20000); })
+    ]);
+  } finally {
+    clearTimeout(prazo);
+  }
+}
+
+async function importarPlanilhaCompleta(input) {
   if (!isMaster()) return toast("Acesso negado.", "erro");
   const file = input.files[0];
   if (!file) return;
-  const reader = new FileReader();
-  
-  reader.onload = async e => {
+  input.value = "";
+  const modal = document.getElementById("preview-excel-modal");
+  const status = document.getElementById("preview-excel-status");
+  const conteudo = document.getElementById("preview-excel-content");
+  const salvar = document.getElementById("preview-excel-save");
+  const cancelar = document.getElementById("preview-excel-cancel");
+  if (cancelar.disabled) return;
+  loteExcelPendente = null;
+  conteudo.replaceChildren();
+  salvar.disabled = cancelar.disabled = true;
+  status.textContent = "Lendo " + file.name + "…";
+  modal.style.display = "flex";
     try {
-      const data = new Uint8Array(e.target.result);
+      if (typeof XLSX === "undefined") throw new Error("O leitor de Excel não carregou. Verifique a conexão e atualize o app.");
+      const data = await comPrazoImportacao(file.arrayBuffer(), "O arquivo demorou para abrir. Baixe a planilha do Drive para o aparelho e tente novamente.");
       const workbook = XLSX.read(data, { type: "array" });
-      input.value = "";
       const linhasSap = lerLinhasSap(workbook);
       if (linhasSap) {
-        const snapshot = await db.collection("motores").get({source: "server"});
-        const cadastros = snapshot.docs.map(doc => ({...doc.data(), id: doc.id}));
-        const [vagas, reparos] = await Promise.all(["equipamentos", "equipamentos_reparo"].map(nome => db.collection(nome).get({source:"server"})));
+        if (!linhasSap.length) throw new Error("A aba de inventário está sem registros.");
+        status.textContent = linhasSap.length + " linhas lidas. Consultando os cadastros do app…";
+        const [motoresSap, vagas, reparos] = await comPrazoImportacao(
+          Promise.all(["motores", "equipamentos", "equipamentos_reparo"].map(nome => db.collection(nome).get({source:"server"}))),
+          "O app leu a planilha, mas o servidor demorou para responder. Verifique a internet e tente novamente."
+        );
+        const cadastros = motoresSap.docs.map(doc => ({...doc.data(), id: doc.id}));
         const previa = prepararPreviaSap(linhasSap, cadastros, vagas.docs.map(d => ({...d.data(), id:d.id})), new Set(reparos.docs.filter(d => d.data().status !== "concluido").map(d => d.id)));
         loteExcelPendente = {sap: previa.gravar};
-        document.getElementById("preview-excel-content").innerHTML = previa.html;
-        document.getElementById("preview-excel-modal").style.display = "flex";
+        conteudo.innerHTML = previa.html;
+        status.textContent = linhasSap.length + " linhas lidas de " + file.name + ".";
+        salvar.disabled = previa.gravar.length === 0;
         return;
       }
       const updatesEq = [];
@@ -2435,14 +2462,14 @@ function importarPlanilhaCompleta(input) {
       `;
 
       loteExcelPendente = { eqs: updatesEq, mts: updatesMt };
-      document.getElementById('preview-excel-modal').style.display = 'flex';
-      input.value = ""; 
+      status.textContent = file.name;
+      salvar.disabled = updatesEq.length === 0 && updatesMt.length === 0;
     } catch (err) {
       console.error(err);
-      toast("Erro ao ler Excel: " + err.message, "erro");
+      status.textContent = "Não foi possível preparar a importação. " + err.message;
+    } finally {
+      cancelar.disabled = false;
     }
-  };
-  reader.readAsArrayBuffer(file);
 }
 
 function cancelarImportacaoExcel() {

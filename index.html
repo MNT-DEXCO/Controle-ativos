@@ -1719,7 +1719,7 @@ function cardMotorDentro(m, cls, label, photos="", tagContext="") {
     <div class="info"><strong>Serializado:</strong> ${esc(m.serial || "-")}</div>
     ${m.denominacaoTecnica ? `<div class="info info-longa"><strong>Informação técnica:</strong> ${esc(m.denominacaoTecnica)}</div>` : ""}
     ${m.tipo === "manutencao" ? `<div class="info"><strong>Anotações:</strong> ${esc(m.notes || m.notas || "-")}</div>` : ""}
-    ${m.localizacao || m.tipo === "reserva" ? `<div class="info"><strong>Localização:</strong> ${esc(m.localizacao || m.localEstoque || "N/A")}</div>` : ""}
+    ${m.tipo !== "atual" && (m.localizacao || m.tipo === "reserva") ? `<div class="info"><strong>Localização:</strong> ${esc(m.localizacao || m.localEstoque || "N/A")}</div>` : ""}
     ${data.join("")}
     ${photos}
   </div>`;
@@ -1968,7 +1968,7 @@ async function gerarPDFMotor(idMotor) {
   const lines = [
     `Serial: ${m.serial || "Não registrado"}`,
     `Status: ${m.tipo === "naoClassificado" ? "Não classificado" : m.tipo === "atual" ? "Operação em " + m.tagVinculado : m.tipo === "manutencao" ? "Manutenção" : "Estoque"}`,
-    `Localização: ${m.localizacao || (m.tipo === "reserva" ? (m.localEstoque || "N/A") : m.tipo === "atual" ? m.tagVinculado : "-")}`,
+    ...(m.tipo === "atual" ? [] : [`Localização: ${m.localizacao || m.localEstoque || "-"}`]),
     `Notas: ${m.notes || m.notas || "-"}`
   ];
   lines.forEach(line => { doc.text(line, margin, y); y += 6; });
@@ -2036,7 +2036,8 @@ function executarExportacaoExcel() {
       "Data Saída do Equipamento": m.dataSaidaVaga ? new Date(m.dataSaidaVaga).toLocaleString("pt-BR") : "-",
       "Data Entrada no Estoque": m.dataEntradaEstoque ? new Date(m.dataEntradaEstoque).toLocaleString("pt-BR") : "-",
       "Histórico de Vagas Relacionadas": histTags.join(", ") || "Nenhuma",
-      "Endereço de Estoque": m.localEstoque || "-", "Localização": m.localizacao || "-", "Notas Manutenção": m.notes || m.notas || "-"
+      "Endereço de Estoque": m.tipo === "atual" ? "" : m.localEstoque || "-",
+      "Localização": m.tipo === "atual" ? "" : m.localizacao || "-", "Notas Manutenção": m.notes || m.notas || "-"
     };
   });
 
@@ -2110,7 +2111,7 @@ async function executarExportacaoPDFLote() {
       const codigo = /^(FR|FA)\d{4}$/.test(m.id) ? m.id : "-";
       const serial = m.serial || "-";
       const status = m.tipo === "naoClassificado" ? "Não classificado" : m.tipo === "atual" ? "Operação" : m.tipo === "reserva" ? "Estoque" : "Manutenção";
-      const local = m.localizacao || (m.tipo === "atual" ? m.tagVinculado : (m.tipo === "reserva" ? m.localEstoque : "-"));
+      const local = m.tipo === "atual" ? m.tagVinculado : m.localizacao || m.localEstoque || "-";
       
       let data = "";
       if(m.tipo === "atual" && m.dataInstalacao) data = new Date(m.dataInstalacao).toLocaleDateString("pt-BR");
@@ -2279,7 +2280,7 @@ function prepararPreviaSap(linhas, motoresBase, vagas, reparos = new Set()) {
     if (pendente) gravar.push({id, dados, existe:!!m.id, antes:estadoSap(m), movimento, novoTag, tagId, destino});
     if (!pendente && !aviso && !problema) { iguais++; continue; }
     const acao = problema || aviso ? "Conferir" : movimento === "atual" ? "Instalar no TAG" : movimento === "reserva" ? "Colocar em estoque" : pendente ? (m.id ? "Atualizar cadastro" : "Criar cadastro") : "Conferir";
-    const atual = [m.tipo,m.tagVinculado,m.localEstoque,m.localizacao].filter(Boolean).join(" · ");
+    const atual = [m.tipo,m.tagVinculado,...(m.tipo === "atual" ? [] : [m.localEstoque,m.localizacao])].filter(Boolean).join(" · ");
     const tr = "<tr>" + [acao,l.origem,id,atual,l.serial,l.denominacaoTecnica,destino ? l.local : localDescritivo,problema || aviso].map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>";
     (aviso || problema ? revisao : detalhes).push(tr);
   }
@@ -2301,7 +2302,9 @@ function baixarConflitosSap() {
     if (!atuais.length) atual.push([referencia, "", "", "", "Sem cadastro correspondente", "", "", "", motivo]);
     for (const cadastro of atuais) {
       atual.push([referencia, cadastro.id, cadastro.serial || "", cadastro.denominacaoTecnica || "",
-        cadastro.tipo || "", cadastro.tagVinculado || "", cadastro.localEstoque || "", cadastro.localizacao || "", motivo]);
+        cadastro.tipo || "", cadastro.tagVinculado || "",
+        cadastro.tipo === "atual" ? "" : cadastro.localEstoque || "",
+        cadastro.tipo === "atual" ? "" : cadastro.localizacao || "", motivo]);
     }
   });
   const workbook = XLSX.utils.book_new();

@@ -981,7 +981,7 @@ async function transacao(acao){
  if(!usuario||!pode(linha)||!iamOnline)throw Error('Sessão indisponível.');
  return db.runTransaction(async tx=>{
    const iam=await tx.get(db.collection('usuarios').doc(usuario.id));
-   if(!iam.exists||usuario!==currentUser||linha!==linhaAtiva||JSON.stringify(acessos(iam.data()))!==JSON.stringify(perfis))
+   if(!iam.exists||!await confereIAM(sessaoIAM,usuario.id,iam.data())||usuario!==currentUser||linha!==linhaAtiva||JSON.stringify(acessos(iam.data()))!==JSON.stringify(perfis))
      throw Error('Acesso alterado. Entre novamente.');
    const resultado=await acao(transacaoAtivos(tx));
    if(usuario!==currentUser||linhaAtiva!==linha||!iamOnline)throw Error('Sessão ou linha alterada.');
@@ -1064,23 +1064,115 @@ function configurarSnapshots(){
  }
  situacao();
 }
-function iniciarSessao(id){
- pararIAM?.();
- pararIAM=db.collection('usuarios').doc(id).onSnapshot({includeMetadataChanges:true},s=>{
- iamOnline=!s.metadata.fromCache&&!s.metadata.hasPendingWrites;
- if(!iamOnline){situacao();return}
- if(!s.exists)return fazerLogoutSemConfirmacao();
- const u=s.data(),proximo=acessos(u);
- if(currentUser&&JSON.stringify(proximo)!==JSON.stringify(perfis))return fazerLogoutSemConfirmacao();
- perfis=proximo;
- if(!permitidas().length)return fazerLogoutSemConfirmacao();
- if(currentUser){situacao();return}
- currentUser={id,nome:u.nome};usuarios=[];el('registro-modal').style.display='none';
- atualizarNomeTopo();trocarLinha(permitidas()[0]);configurarSnapshots()
- },()=>fazerLogoutSemConfirmacao())
+// Confirmação local do login legado. O IAM permanece a fonte das permissões.
+const marcadorIAM='dexco.ativos.dxapp-ae3e7.login.v1';
+let sessaoIAM=null, cicloIAM=0, encerrandoIAM=false;
+function registroIAM(acao,registro){
+ return new Promise((resolve,reject)=>{
+   const abrir=indexedDB.open(marcadorIAM,1);
+   abrir.onupgradeneeded=()=>abrir.result.createObjectStore('local');
+   abrir.onerror=abrir.onblocked=()=>reject(Error('Armazenamento indisponível'));
+   abrir.onsuccess=()=>{
+     const banco=abrir.result;
+     try{
+       const tx=banco.transaction('local',acao==='ler'?'readonly':'readwrite');
+       const loja=tx.objectStore('local');
+       const op=acao==='ler'?loja.get('ativo'):acao==='salvar'?loja.put(registro,'ativo'):loja.delete('ativo');
+       tx.oncomplete=()=>resolve(op.result);
+       tx.onabort=()=>reject(tx.error);
+     }catch(e){reject(e)}finally{banco.close()}
+   };
+ });
 }
-
-
+function dadosIAM(id,u){
+ return new TextEncoder().encode(JSON.stringify([marcadorIAM,id,u.senha,acessos(u)]));
+}
+async function lembrarIAM(id,u){
+ const material=crypto.getRandomValues(new Uint8Array(32));
+ const importar=uso=>crypto.subtle.importKey('raw',material,{name:'HMAC',hash:'SHA-256'},false,[uso]);
+ const assinatura=await crypto.subtle.sign('HMAC',await importar('sign'),dadosIAM(id,u));
+ const chave=await importar('verify');
+ material.fill(0);
+ const registro={id,chave,assinatura,marca:crypto.randomUUID()};
+ await registroIAM('salvar',registro);
+ localStorage.setItem(marcadorIAM,registro.marca);
+ return registro;
+}
+async function confereIAM(registro,id,u){
+ if(!u?.senha||obterNivelAcesso(u)==='bloqueado')return false;
+ if(!registro)return true;
+ try{
+   return registro.id===id&&registro.marca===localStorage.getItem(marcadorIAM)&&
+    await crypto.subtle.verify('HMAC',registro.chave,registro.assinatura,dadosIAM(id,u));
+ }catch{return false}
+}
+function sairDaAba(){
+ if(encerrandoIAM)return;
+ encerrandoIAM=true;cicloIAM++;iamOnline=false;
+ pararIAM?.();escutas.forEach(f=>f());geracao++;currentUser=null;sessaoIAM=null;
+ document.body.style.visibility='hidden';
+ location.reload();
+}
+window.addEventListener('storage',e=>{
+ if((e.key===marcadorIAM||e.key===null)&&sessaoIAM&&localStorage.getItem(marcadorIAM)!==sessaoIAM.marca)sairDaAba();
+});
+window.addEventListener('pageshow',e=>{
+ if(e.persisted)location.reload();
+});
+async function recuperarIAM(){
+ try{
+   const marca=localStorage.getItem(marcadorIAM);
+   if(marca){
+     const salvo=await registroIAM('ler');
+     if(salvo?.marca===marca&&typeof salvo.id==='string'&&salvo.id&&!salvo.id.includes('/')){
+       iniciarSessao(salvo.id,salvo);
+       setTimeout(()=>{
+         if(!currentUser&&sessaoIAM===salvo)toast('Aguardando conexão com o IAM. O acesso será retomado automaticamente.');
+       },2500);
+       return;
+     }
+   }
+ }catch{}
+ await verificarPrimeiroAcesso();
+}
+function iniciarSessao(id,registro){
+ pararIAM?.();
+ sessaoIAM=registro;
+ const ciclo=++cicloIAM;
+ let ordem=0;
+ const falha=()=>{
+   if(ciclo!==cicloIAM)return;
+   if(currentUser)return fazerLogoutSemConfirmacao();
+   cicloIAM++;pararIAM?.();iamOnline=false;
+   toast('Não foi possível validar a sessão. Verifique a conexão.','erro');
+   verificarPrimeiroAcesso();
+ };
+ pararIAM=db.collection('usuarios').doc(id).onSnapshot({includeMetadataChanges:true},async s=>{
+   if(ciclo!==cicloIAM)return;
+   const evento=++ordem;
+   iamOnline=false;
+   if(s.metadata.fromCache||s.metadata.hasPendingWrites){
+     situacao();
+     if(!currentUser)el('situacao').textContent='Aguardando conexão com o IAM';
+     return;
+   }
+   const u=s.data();
+   const ok=await confereIAM(registro,id,u);
+   if(ciclo!==cicloIAM||evento!==ordem)return;
+   if(!ok){
+     if(registro&&localStorage.getItem(marcadorIAM)!==registro.marca)return sairDaAba();
+     return fazerLogoutSemConfirmacao();
+   }
+   const proximo=acessos(u);
+   if(currentUser&&JSON.stringify(proximo)!==JSON.stringify(perfis))return fazerLogoutSemConfirmacao();
+   perfis=proximo;
+   if(!permitidas().length)return fazerLogoutSemConfirmacao();
+   iamOnline=true;
+   if(currentUser){situacao();return}
+   currentUser={id,nome:u.nome};usuarios=[];el('registro-modal').style.display='none';
+   atualizarNomeTopo();trocarLinha(permitidas()[0]);configurarSnapshots()
+ },falha);
+}
 const hierarquiaAreas = {
   "Pátio": ["Pátio Geral"],
   "Utilidades": ["Silos", "Planta de Energia"],
@@ -1137,7 +1229,7 @@ function init() {
   desenharTabs();
   inicializarSelectsAreas();
 
-  verificarPrimeiroAcesso();
+  recuperarIAM();
 }
 
 function obterNivelAcesso(u){const a=acessos(u);return linhas.map(k=>a[k]).find(x=>x!=='bloqueado')||'bloqueado'}
@@ -1230,7 +1322,10 @@ async function fazerLogin() {
     if(!u||obterNivelAcesso(u)==='bloqueado')return alert('Acesso indisponível.');
     if(!u.senha)return alert('Ative sua conta no IAM antes de entrar.');
     if(u.senha!==senha)return alert('Senha incorreta.');
-    iniciarSessao(id);
+    let registro=null;
+    try{registro=await lembrarIAM(id,u)}
+    catch{toast('Este navegador não conseguiu manter o login. A sessão vale nesta aba.','erro')}
+    iniciarSessao(id,registro);
   }catch(e){toast('Não foi possível verificar o acesso no servidor.','erro')}
   finally{el('reg-senha').value='';btn.disabled=false}
 }
@@ -1239,9 +1334,15 @@ function fazerLogout() {
   if (confirm("Deseja desconectar e registrar outro usuário neste dispositivo?")) fazerLogoutSemConfirmacao();
 }
 
-function fazerLogoutSemConfirmacao() { 
-  pararIAM?.();escutas.forEach(f=>f());geracao++;currentUser=null;
-  location.reload(); 
+function fazerLogoutSemConfirmacao(){
+ if(encerrandoIAM)return;
+ try{
+   if(!sessaoIAM||localStorage.getItem(marcadorIAM)===sessaoIAM.marca){
+     localStorage.removeItem(marcadorIAM);
+     registroIAM('apagar').catch(()=>{});
+   }
+ }catch{}
+ sairDaAba();
 }
 
 function role() { return currentUser ? currentUser.role : ""; }

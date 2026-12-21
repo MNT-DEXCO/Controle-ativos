@@ -11,19 +11,18 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#000000">
 
-  <link rel="manifest" href="./manifest.json?v=4">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=4">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=4">
-  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=4">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
   
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-  
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/localforage/1.10.0/localforage.min.js"></script>
-  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<script src="./lib/firebase-app-compat.js"></script>
+<script src="./lib/firebase-firestore-compat.js"></script>
+<script src="./lib/html5-qrcode.min.js"></script>
+<script src="./lib/jspdf.umd.min.js"></script>
+<script src="./lib/qrious.min.js"></script>
+<script src="./lib/xlsx.full.min.js"></script>
+
 
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -389,11 +388,10 @@
     .install-banner-actions .btn-install:hover { background: #222; }
     .install-banner-actions .btn-dismiss { background: #f3f4f6; color: #111; border: none; padding: 10px; border-radius: 12px; font-weight: 800; font-size: 0.9rem; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; }
 
-    .preview-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; text-align: left; }
-    .preview-table th { background: #f4f5f7; padding: 10px; border-bottom: 2px solid #000; font-weight: 900; text-transform: uppercase; }
-    .preview-table td { padding: 10px; border-bottom: 1px solid var(--border); color: #4b5563; font-weight: 750; }
-    .badge-new { background: #dcfce7; color: #166534; padding: 4px 8px; border-radius: 6px; font-weight: 900; text-transform: uppercase; font-size: 9px; letter-spacing: 0.5px; display: inline-block; }
-    .badge-update { background: #fefce8; color: #854d0e; padding: 4px 8px; border-radius: 6px; font-weight: 900; text-transform: uppercase; font-size: 9px; letter-spacing: 0.5px; display: inline-block; border: 1px solid #fef08a; }
+#linhas{display:flex;gap:6px;flex-wrap:wrap}#linhas button{flex:1;padding:10px 7px;font-size:11px}
+.sync{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#166534}
+.sync button{padding:6px 10px}.resumo{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.resumo b{padding:7px;border-radius:8px;background:#e9f5ef}.resumo b:nth-child(2){background:#fee2e2}
 
     @media (max-width: 860px) {
       body { padding-left:0; padding-top:74px; padding-bottom:50px; }
@@ -453,6 +451,35 @@
     .data-movimento input[type=radio] { width:auto; margin:0; }
     mark { background:#fff0a3; color:#161616; border-radius:2px; }
     .acoes-revisao {display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+    .sidebar{padding:18px 16px;gap:13px;overscroll-behavior:contain}
+    .sidebar>*{flex-shrink:0}.sidebar .brand{padding-bottom:12px}
+    .sidebar .brand h1{font-size:23px}
+    .fechar-menu{display:none}
+    #linhas .tab{color:#fff;background:#181818;border:1px solid #555;min-height:40px;font-size:13px}
+    #linhas .tab.active{color:#111;background:white}
+    .sidebar .metric{min-width:0;min-height:63px;align-items:center;gap:6px;padding:10px 4px;font-family:inherit}
+    .sidebar .metric.clickable{cursor:pointer}.sidebar .metric.active{border-color:white;background:#222}
+    .sidebar .metric small{color:#dedede;font-size:10px}
+    .sidebar .sync{color:#c3f2d3;gap:6px;line-height:1.45;font-size:11px}
+    .sidebar .sync button{white-space:nowrap;background:#161616;color:white;border-color:#555;min-height:36px}
+    .sidebar .side-actions{gap:4px;border-top:1px solid #333;padding-top:6px}
+    .sidebar .side-btn,#servicos summary{line-height:1.3;font-family:inherit;font-size:14px;font-weight:600;letter-spacing:0;text-transform:none;color:white;border:0;background:transparent;border-radius:10px;padding:12px 10px;min-height:44px}
+    #servicos{border:1px solid #414141;border-radius:12px;overflow:hidden}
+    #servicos summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between}
+    #servicos summary::-webkit-details-marker{display:none}
+    #servicos summary::after{content:"";width:7px;height:7px;transform:rotate(45deg);border-right:2px solid;border-bottom:2px solid;margin-right:5px}
+    #servicos[open] summary::after{transform:rotate(225deg)}
+    #servicos .side-btn{background:#191919;border-radius:0;padding-left:18px;font-weight:500}
+    #servicos .side-btn span:last-child{display:none}
+    .sidebar .side-btn:hover,#servicos .side-btn:hover,#servicos summary:hover{background:#303030;transform:none}
+    #painel-controle{gap:9px;padding:12px;margin-bottom:12px}
+    #detalhes-filtros{margin:0;padding:10px}
+    @media(max-width:860px){
+      .sidebar{width:min(318px,91vw);visibility:hidden;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+      .sidebar.open{visibility:visible}.fechar-menu{display:block;position:absolute;top:10px;right:12px;background:none;color:white;font-size:26px;border:none;width:44px;height:44px}
+      .topbar-subtitle{font-size:clamp(8px,2.4vw,10px);letter-spacing:.65px}
+      main{padding:10px}.tabs{padding-bottom:4px}.subtabs{margin-bottom:10px;padding:7px}
+    }
   </style>
 </head>
 <body>
@@ -463,41 +490,28 @@
     <span>Gestão de Ativos</span>
   </div>
 
-  <section class="side-section" aria-labelledby="side-consulta">
-    <h2 class="section-label" id="side-consulta">Consulta</h2>
-    <div class="metric-grid">
-      <div class="metric"><strong id="metric-tags">0</strong><small>Vagas / TAGs</small></div>
-      <div class="metric"><strong id="metric-operacao" style="color:#22c55e;">0</strong><small>Operação</small></div>
-      <div class="metric clickable" onclick="selecionarArea('Estoque'); fecharSidebar()"><strong id="metric-estoque" style="color:#eab308;">0</strong><small>Estoque</small></div>
-      <div class="metric clickable" onclick="selecionarArea('Manutenção'); fecharSidebar()"><strong id="metric-manutencao" style="color:#f97316;">0</strong><small>Manutenção</small></div>
-    </div>
-    <div class="side-actions">
-      <button id="side-exportar-pdf" class="side-btn" onclick="abrirModalExportacao('pdf'); fecharSidebar()"><span>📄 Exportar PDF (Lote)</span><span>›</span></button>
-    </div>
-  </section>
-  <section class="side-section" aria-labelledby="side-planilhas">
-    <h2 class="section-label" id="side-planilhas">Planilhas Excel</h2>
-    <div class="side-actions">
-      <button id="side-importar-excel" class="side-btn" onclick="document.getElementById('input-excel-completo').click(); fecharSidebar()" style="display:none;"><span>📋 Importar Excel</span><span>›</span></button>
-      <button id="side-exportar-excel" class="side-btn primary" onclick="abrirModalExportacao('excel'); fecharSidebar()"><span>📊 Exportar Excel</span><span>›</span></button>
-    </div>
-  </section>
-  <section class="side-section" id="side-admin" aria-labelledby="side-administracao" hidden>
-    <h2 class="section-label" id="side-administracao">Administração</h2>
-    <button id="side-revisao" class="side-btn" hidden onclick="abrirRevisao(); fecharSidebar()"><span>🔎 Revisar cadastros</span><span>›</span></button>
-    <h3 class="section-label sub-label">Backup de dados</h3>
-    <div class="side-actions">
-      <button id="side-baixar-json" class="side-btn" onclick="baixarBackup(); fecharSidebar()" style="display:none;"><span>📥 Baixar Backup (.JSON)</span><span>›</span></button>
-      <button id="side-restaurar-json" class="side-btn" onclick="document.getElementById('input-backup').click(); fecharSidebar()" style="display:none;"><span>📤 Restaurar lote (.JSON)</span><span>›</span></button>
-    </div>
-  </section>
-  <section class="side-section" aria-labelledby="side-movimentacoes">
-    <h2 class="section-label" id="side-movimentacoes">Movimentações</h2>
-    <div class="side-actions">
-      <button id="side-feed" class="side-btn" onclick="abrirFeedGlobal(); fecharSidebar()"><span>📡 Feed de Operações</span><span>›</span></button>
-      <button id="side-compartilhar" class="side-btn" onclick="abrirModalCompartilhar(); fecharSidebar()"><span>🔗 Compartilhar App</span><span>›</span></button>
-    </div>
-  </section>
+  <button class="fechar-menu" aria-label="Fechar menu" onclick="fecharSidebar()">×</button>
+  <nav id="linhas" aria-label="Linha de produção"></nav>
+  <div class="metric-grid">
+    <div class="metric"><strong id="metric-tags">0</strong><small>TAGs</small></div>
+    <div class="metric"><strong id="metric-operacao" style="color:#22c55e">0</strong><small>Operação</small></div>
+    <button class="metric clickable" data-area="Estoque" onclick="selecionarArea('Estoque');fecharSidebar()"><strong id="metric-estoque" style="color:#eab308">0</strong><small>Estoque</small></button>
+    <button class="metric clickable" data-area="Manutenção" onclick="selecionarArea('Manutenção');fecharSidebar()"><strong id="metric-manutencao" style="color:#f97316">0</strong><small>Manutenção</small></button>
+  </div>
+  <div class="sync"><span id="situacao" role="status"></span><button class="secondary-btn" onclick="atualizarDados()">↻ Atualizar</button></div>
+  <div class="side-actions">
+  <button id="side-feed" class="side-btn" onclick="abrirFeedGlobal(); fecharSidebar()"><span>📡 Feed de operações</span><span>›</span></button>
+  <button id="side-compartilhar" class="side-btn" onclick="abrirModalCompartilhar(); fecharSidebar()"><span>🔗 Compartilhar app</span><span>›</span></button>
+  <details id="servicos">
+    <summary>⚙　Serviços</summary>
+    <button id="side-importar-excel" class="side-btn" onclick="document.getElementById('input-excel-completo').click(); fecharSidebar()" style="display:none;"><span>📋 Importar Excel</span><span>›</span></button>
+<button id="side-exportar-excel" class="side-btn" onclick="abrirModalExportacao('excel'); fecharSidebar()"><span>📊 Exportar Excel</span><span>›</span></button>
+<button id="side-exportar-pdf" class="side-btn" onclick="abrirModalExportacao('pdf'); fecharSidebar()"><span>📄 Exportar PDF</span><span>›</span></button>
+<button id="side-baixar-json" class="side-btn" onclick="baixarBackup(); fecharSidebar()" style="display:none;"><span>📥 Baixar backup</span><span>›</span></button>
+<button id="side-restaurar-json" class="side-btn" onclick="document.getElementById('input-backup').click(); fecharSidebar()" style="display:none;"><span>📤 Restaurar backup</span><span>›</span></button>
+<button id="side-revisao" class="side-btn" hidden onclick="abrirRevisao(); fecharSidebar()"><span>🔎 Revisar cadastros</span><span>›</span></button>
+  </details>
+  </div>
   <div class="side-bottom">
     <div class="user-side">
       <span id="side-user-name" style="color:#fff;font-weight:850;font-size:13px;text-transform:none;">Aguardando...</span>
@@ -508,10 +522,10 @@
 <div class="backdrop" id="backdrop" onclick="fecharSidebar()"></div>
 
 <header class="topbar">
-  <button class="mobile-menu" onclick="toggleSidebar()">☰</button>
+  <button class="mobile-menu" aria-label="Menu" aria-controls="sidebar" aria-expanded="false" onclick="toggleSidebar()">☰</button>
   <div class="topbar-center">
     <div class="topbar-title">DEXCO</div>
-    <div class="topbar-subtitle">Gestão de Ativos</div>
+    <div class="topbar-subtitle">Gestão de Ativos<span id="contexto"></span></div>
   </div>
   <div class="topbar-right">
     <span id="nav-user-name" class="user-pill">👤 Aguardando Login...</span>
@@ -520,8 +534,9 @@
 
 <main>
   <section class="panel" id="painel-controle">
+
     <div class="input-line">
-      <input id="global-search" class="search" placeholder="Buscar TAG, FR/FA, serial ou informação técnica" oninput="aoDigitarBusca()">
+      <input id="global-search" class="search" placeholder="Buscar TAG, FR/FA ou serial" oninput="aoDigitarBusca()">
       <button class="scan-btn" onclick="abrirScanner('global-search')" title="Escanear QR / Código">📷</button>
     </div>
 
@@ -796,7 +811,7 @@
 <div id="registro-modal" class="login-modal">
   <div class="login-box" id="box-login-normal">
     <h3>Acesso Técnico</h3>
-    <p>Selecione seu nome. A senha será criada no 1º login.</p>
+    <p>Selecione seu nome e use a senha do IAM.</p>
     <select id="reg-nome-select" onchange="verificarStatusSenhaUsuario()"></select>
     <input type="password" id="reg-senha" placeholder="Sua Senha" inputmode="numeric" style="text-align:center;letter-spacing:2px">
     <input type="password" id="reg-senha-confirm" placeholder="Confirme a Senha" inputmode="numeric" style="text-align:center;letter-spacing:2px;display:none">
@@ -849,10 +864,10 @@ const CHAVE_IAM_APP = 'ativos';
 // --- PWA E ATUALIZAÇÃO SILENCIOSA (PADRÃO OURO) ---
 // ==========================================
 let newWorker;
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && location.protocol!=='file:') {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').then(reg => {
-            setInterval(() => { reg.update(); }, 7200000);
+            if(!reg)return;if(reg.waiting){newWorker=reg.waiting;el("update-toast").style.display="flex";el("update-toast").classList.add("show")}setInterval(() => { reg.update(); }, 7200000);
             reg.addEventListener('updatefound', () => {
                 newWorker = reg.installing;
                 newWorker.addEventListener('statechange', () => {
@@ -870,11 +885,11 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (refreshing) return;
         refreshing = true;
-        window.location.reload();
+        if(loteExcelPendente||(el('btn-salvar-mt').disabled)||!isPageActive('page-visualizacao')){toast('Atualização pronta. Reabra após concluir a edição.');return}window.location.reload();
     });
 }
 
-function applyUpdate() { if (newWorker) newWorker.postMessage({ action: 'skipWaiting' }); }
+function applyUpdate() { if(loteExcelPendente||!isPageActive('page-visualizacao')||el('progress-modal').style.display==='flex')return toast('Conclua a edição antes de atualizar.');if (newWorker) newWorker.postMessage({ action: 'skipWaiting' }); }
 
 let deferredPrompt;
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -920,9 +935,151 @@ const firebaseConfig = {
   appId: "1:896839797270:web:687bf305e256c9c7728337"
 };
 
-firebase.initializeApp(firebaseConfig);
-const db = firebase.firestore();
-db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+const db=firebase.initializeApp(firebaseConfig,'ativos-fa1-fa2').firestore();
+const camposArray=firebase.firestore.FieldValue;
+function escritaPermitida(){
+ if(!pode(linhaAtiva)||!iamOnline){toast('Aguarde a confirmação do acesso pelo IAM.','erro');return false}
+ if(!currentUser||!situacao()||!navigator.onLine){toast('Aguarde a sincronização.','erro');return false}
+ return true;
+}
+let iamOnline=false;
+// Dados legados são interpretados na leitura. Apenas documentos editados recebem a linha.
+function comLinha(colecao,d,id){
+ if(!d||!['equipamentos','motores'].includes(colecao))return d;
+ const comum=colecao==='motores'&&['reserva','manutencao'].includes(d.tipo);
+ const linha=comum?'COMUM':String(d.linha??'').trim().toUpperCase()||'FA1';
+ return colecao==='equipamentos'?{...d,linha,tag:d.tag||id}:{...d,linha};
+}
+function transacaoAtivos(tx){
+ const lidos=new Map();
+ function completar(ref,d){
+   const anterior=lidos.get(ref.path);
+   if(!anterior)return d;
+   const linha=comLinha(ref.parent.id,{...anterior,...d},ref.id).linha;
+   if(!pode(anterior.linha)&&anterior.linha!=='COMUM')throw Error('Sem acesso à linha de origem.');
+   if(!pode(linha)&&linha!=='COMUM')throw Error('Sem acesso à linha de destino.');
+   return {...d,linha};
+ }
+ return {
+   async get(ref){
+     const snap=await tx.get(ref);
+     if(!snap.exists||!['equipamentos','motores'].includes(ref.parent.id))return snap;
+     const dados=comLinha(ref.parent.id,snap.data(),ref.id);
+     lidos.set(ref.path,dados);
+     return {ref:snap.ref,id:snap.id,exists:true,data:()=>({...dados})};
+   },
+   update(ref,d){tx.update(ref,completar(ref,d))},
+   set(ref,d,opcoes){
+     const valores=completar(ref,d);
+     if(opcoes)tx.set(ref,valores,opcoes);else tx.set(ref,valores);
+   },
+   delete(ref){tx.delete(ref)}
+ };
+}
+async function transacao(acao){
+ const usuario=currentUser,linha=linhaAtiva;
+ if(!usuario||!pode(linha)||!iamOnline)throw Error('Sessão indisponível.');
+ return db.runTransaction(async tx=>{
+   const iam=await tx.get(db.collection('usuarios').doc(usuario.id));
+   if(!iam.exists||usuario!==currentUser||linha!==linhaAtiva||JSON.stringify(acessos(iam.data()))!==JSON.stringify(perfis))
+     throw Error('Acesso alterado. Entre novamente.');
+   const resultado=await acao(transacaoAtivos(tx));
+   if(usuario!==currentUser||linhaAtiva!==linha||!iamOnline)throw Error('Sessão ou linha alterada.');
+   return resultado;
+ });
+}
+const linhas=['FA1','FA2'];
+let linhaAtiva='',perfis={},escutas=[],pararIAM,atualizacao=0;
+const bases={equipamentos:new Map(),motores:new Map()},estadoRede=new Map();
+const tagsIndex=new Map(),motorIndex=new Map(),porVaga=new Map(),historicoIndex=new Map();
+const el=id=>document.getElementById(id);
+let geracao=0;
+const nivelValido=v=>['master','senior','pleno'].includes(v)?v:'bloqueado';
+function acessos(u){
+ const p=Object.fromEntries(Object.entries(u?.permissoes||{}).map(([k,v])=>[k.trim().toLowerCase(),String(v).trim().toLowerCase()]));
+ const separado='ativos_fa1' in p||'ativos_fa2' in p;
+ return {FA1:nivelValido(separado?p.ativos_fa1:p[CHAVE_IAM_APP]),FA2:nivelValido(p.ativos_fa2)};
+}
+function permitidas(){return linhas.filter(l=>perfis[l]&&perfis[l]!=='bloqueado')}
+function pode(l){return permitidas().includes(l)}
+function mestre(l){return perfis[l]==='master'}
+function mestreTotal(){return linhas.every(mestre)}
+function linhaTag(t){return tagsIndex.get(t)?.linha}
+function permitidoEvento(h){
+ if(permitidas().length===2)return true;
+ const ts=[...tagsEvento(h),...(String(h.descricao||'').toUpperCase().match(/\bAG-[A-Z0-9_-]+/g)||[])];
+ return (h.linha?pode(h.linha)||h.linha==='COMUM':pode('FA1')) && ts.every(t=>pode(linhaTag(t))) && (ts.length||h.linha||!h.tagOrigem&&!h.tagDestino&&!/AG-/i.test(h.descricao||''));
+}
+function reindexar(){
+ equipamentos=Array.from(bases.equipamentos.values()).filter(e=>pode(e.linha)).sort((a,b)=>a.tag.localeCompare(b.tag));
+ for(const m of [tagsIndex,motorIndex,porVaga,historicoIndex])m.clear();
+ for(const e of equipamentos){tagsIndex.set(e.tag,e);for(const id of e.historico||[]){
+ if(!historicoIndex.has(id))historicoIndex.set(id,[]);historicoIndex.get(id).push(e)}}
+ motores=Array.from(bases.motores.values()).filter(m=>m.tipo==='atual'?pode(m.linha)&&linhaTag(m.tagVinculado)===m.linha:['reserva','manutencao'].includes(m.tipo)||m.tipo==='naoClassificado'&&pode(m.linha)).sort((a,b)=>a.id.localeCompare(b.id));
+ for(const m of motores){motorIndex.set(m.id,m);if(m.tipo==='atual')porVaga.set(m.tagVinculado,m)}
+}
+function trocarLinha(l){
+ if(!pode(l))return;
+ linhaAtiva=l;currentUser.role=perfis[l];aplicarPermissoes();
+ el('linhas').replaceChildren(...permitidas().map(k=>{
+   const b=document.createElement('button');b.className='tab';b.dataset.linha=k;b.textContent=k;return b;
+ }));
+ el('global-search').value='';chavesPesquisa.forEach(c=>el('busca-'+c).value='');
+ selecionarArea('Linha');atualizarOpcoesPesquisa()
+}
+function situacao(){
+ const ok=iamOnline&&estadoRede.size&&[...estadoRede.values()].every(Boolean);
+ el('situacao').textContent=(ok?'Atualizado às '+new Date().toLocaleTimeString('pt-BR'):'Aguardando sincronização');
+ return !!ok;
+}
+function configurarSnapshots(){
+ const ciclo=++geracao;
+ escutas.forEach(f=>f());escutas=[];estadoRede.clear();
+ for(const m of Object.values(bases))m.clear();
+ function ouvir(nome,chave,q){
+ estadoRede.set(chave,false);
+ 
+ escutas.push(q.onSnapshot({includeMetadataChanges:true},s=>{
+ if(ciclo!==geracao)return;const base=bases[nome];
+ for(const {type,doc} of s.docChanges()){
+ if(type==='removed'){if(base.get(doc.id)?.__fonte===chave)base.delete(doc.id)}
+ else {const d=comLinha(nome,doc.data(),doc.id),linha=d.linha;
+ if(!pode(linha)&&linha!=='COMUM'){base.delete(doc.id);continue}
+ const x={...d,id:doc.id,linha};
+ if(nome==='equipamentos')x.tag=x.tag||doc.id;Object.defineProperty(x,'__fonte',{value:chave});base.set(doc.id,x)}
+ }
+ estadoRede.set(chave,!s.metadata.fromCache&&!s.metadata.hasPendingWrites);
+ situacao();cancelAnimationFrame(atualizacao);atualizacao=requestAnimationFrame(()=>{reindexar();refreshUI()});
+ },e=>{if(ciclo!==geracao)return;estadoRede.set(chave,false);situacao();toast('Falha ao sincronizar '+chave,'erro');if(e.code==='permission-denied')fazerLogoutSemConfirmacao()}))
+ }
+ const eq=db.collection('equipamentos'),mt=db.collection('motores');
+ // O Firestore não inclui campos ausentes nas consultas por linha.
+ if(pode('FA1')){
+   ouvir('equipamentos','tags',eq);
+   ouvir('motores','inventario',mt);
+ }else{
+   ouvir('equipamentos','tags',eq.where('linha','==','FA2'));
+   ouvir('motores','instalados',mt.where('linha','==','FA2'));
+   ouvir('motores','comuns',mt.where('tipo','in',['reserva','manutencao']));
+ }
+ situacao();
+}
+function iniciarSessao(id){
+ pararIAM?.();
+ pararIAM=db.collection('usuarios').doc(id).onSnapshot({includeMetadataChanges:true},s=>{
+ iamOnline=!s.metadata.fromCache&&!s.metadata.hasPendingWrites;
+ if(!iamOnline){situacao();return}
+ if(!s.exists)return fazerLogoutSemConfirmacao();
+ const u=s.data(),proximo=acessos(u);
+ if(currentUser&&JSON.stringify(proximo)!==JSON.stringify(perfis))return fazerLogoutSemConfirmacao();
+ perfis=proximo;
+ if(!permitidas().length)return fazerLogoutSemConfirmacao();
+ if(currentUser){situacao();return}
+ currentUser={id,nome:u.nome};usuarios=[];el('registro-modal').style.display='none';
+ atualizarNomeTopo();trocarLinha(permitidas()[0]);configurarSnapshots()
+ },()=>fazerLogoutSemConfirmacao())
+}
+
 
 const hierarquiaAreas = {
   "Pátio": ["Pátio Geral"],
@@ -942,7 +1099,7 @@ let subAreaAtiva = "Formadora";
 
 let nativeImageObj = null;
 let nativeRotation = 0;
-let currentCropTargetPreview = "";
+
 let currentCropTargetVar = "";
 
 const fotoEditada = { eq: false, mt: false };
@@ -974,73 +1131,20 @@ function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
 window.addEventListener("DOMContentLoaded", init);
 
 function init() {
-  localforage.config({ name: "DexcoGestaoAtivos", storeName: "ativos_store" });
+ el('linhas').onclick=e=>{const k=e.target.dataset.linha;if(k){trocarLinha(k);fecharSidebar()}};
+ el('servicos').addEventListener('toggle',()=>{if(el('servicos').open)el('servicos').scrollIntoView({block:'nearest'})});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharSidebar()});
   desenharTabs();
   inicializarSelectsAreas();
-  configurarSnapshots();
+
   verificarPrimeiroAcesso();
 }
 
-function obterNivelAcesso(u) {
-    if (!u) return 'bloqueado';
-    let hasPermissoes = u.permissoes && Object.keys(u.permissoes).length > 0;
-    if (hasPermissoes) {
-        for (let key in u.permissoes) {
-            if (key.toLowerCase() === CHAVE_IAM_APP.toLowerCase()) return u.permissoes[key] || 'bloqueado';
-        }
-        return 'bloqueado';
-    } else {
-        let oldRole = u.role || 'bloqueado';
-        return oldRole === 'master' ? 'master' : (oldRole === 'pro' || oldRole === 'senior' ? 'senior' : (oldRole === 'padrao' || oldRole === 'pleno' ? 'pleno' : 'bloqueado'));
-    }
-}
-
-function configurarSnapshots() {
-  db.collection("usuarios").onSnapshot(snap => {
-    usuarios = [];
-    snap.forEach(doc => usuarios.push({ id: doc.id, ...doc.data() }));
-    usuarios.sort((a,b) => (a.nome || '').localeCompare(b.nome || ''));
-    localStorage.setItem("dexco_usr", JSON.stringify(usuarios));
-    
-    if(!currentUser) {
-        popularSelectUsuarios();
-    } else {
-        let uData = usuarios.find(x => x.id === currentUser.id);
-        if(uData) {
-            let nivel = obterNivelAcesso(uData);
-            if(nivel === 'bloqueado') {
-                 alert("ACESSO REVOGADO: O Administrador bloqueou o seu acesso a este aplicativo.");
-                 fazerLogoutSemConfirmacao();
-            } else if(nivel !== currentUser.role) {
-                 currentUser.role = nivel;
-                 localStorage.setItem('dexco_user', JSON.stringify(currentUser));
-                 aplicarPermissoes();
-            }
-        } else {
-            fazerLogoutSemConfirmacao();
-        }
-    }
-  }, console.error);
-
-  db.collection("equipamentos").onSnapshot(snap => {
-    equipamentos = [];
-    snap.forEach(doc => equipamentos.push({ id: doc.id, ...doc.data() }));
-    equipamentos.sort((a,b) => String(a.tag || "").localeCompare(String(b.tag || "")));
-    localStorage.setItem("dexco_eqp", JSON.stringify(equipamentos));
-    refreshUI();
-  }, console.error);
-
-  db.collection("motores").onSnapshot(snap => {
-    motores = [];
-    snap.forEach(doc => motores.push({ id: doc.id, ...doc.data() }));
-    motores.sort((a,b) => String(a.id || "").localeCompare(String(b.id || "")));
-    localStorage.setItem("dexco_mtr", JSON.stringify(motores));
-    refreshUI();
-  }, console.error);
-}
+function obterNivelAcesso(u){const a=acessos(u);return linhas.map(k=>a[k]).find(x=>x!=='bloqueado')||'bloqueado'}
+function atualizarDados(){if(currentUser&&confirm('Reconsultar o inventário no servidor? Isso pode gerar novas leituras.')){fornecedores=null;cacheReparos.clear();configurarSnapshots()}}
 
 function refreshUI() {
-  atualizarMetricas();
+  if(!isPageActive("page-visualizacao"))atualizarMetricas();
   desenharTabs();
   atualizarOpcoesPesquisa();
   if (isPageActive("page-revisao")) desenharRevisao();
@@ -1057,7 +1161,7 @@ function esc(v) {
 }
 
 function arg(v) {
-  return String(v ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  return esc(JSON.stringify(String(v ?? '')).slice(1,-1).replaceAll("'", "\\u0027"));
 }
 
 function toast(msg, tipo = "info") {
@@ -1069,31 +1173,22 @@ function toast(msg, tipo = "info") {
   setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 450); }, 3000);
 }
 
-function toggleSidebar() {
-  document.getElementById("sidebar").classList.toggle("open");
-  document.getElementById("backdrop").classList.toggle("show", document.getElementById("sidebar").classList.contains("open"));
+function toggleSidebar(){
+ if(el('sidebar').classList.contains('open'))return fecharSidebar();
+ el('sidebar').classList.add('open');el('backdrop').classList.add('show');
+ document.querySelector('.mobile-menu').setAttribute('aria-expanded','true');
 }
-function fecharSidebar() {
-  document.getElementById("sidebar").classList.remove("open");
-  document.getElementById("backdrop").classList.remove("show");
+function fecharSidebar(){
+ el('sidebar').classList.remove('open');el('backdrop').classList.remove('show');
+ document.querySelector('.mobile-menu').setAttribute('aria-expanded','false');
+ if(matchMedia('(max-width:860px)').matches){el('servicos').open=false;el('sidebar').scrollTop=0}
 }
 
-function verificarPrimeiroAcesso() {
-  const user = localStorage.getItem("dexco_user");
-  if (!user) {
-    document.getElementById("registro-modal").style.display = "flex";
-    popularSelectUsuarios();
-  } else {
-    currentUser = JSON.parse(user);
-    if (currentUser.isMaster !== undefined) {
-      currentUser.role = currentUser.isMaster ? "master" : "padrao";
-      delete currentUser.isMaster;
-      localStorage.setItem("dexco_user", JSON.stringify(currentUser));
-    }
-    aplicarPermissoes();
-    atualizarNomeTopo();
-    renderizar();
-  }
+async function verificarPrimeiroAcesso(){
+ el('registro-modal').style.display='flex';
+ try{const snap=await db.collection('usuarios').get({source:'server'});
+ usuarios=snap.docs.map(d=>({id:d.id,nome:d.data().nome,permissoes:d.data().permissoes,})).sort((a,b)=>a.nome.localeCompare(b.nome));
+ popularSelectUsuarios()}catch(e){toast('Falha ao carregar usuários. Confira a conexão.','erro')}
 }
 
 function atualizarNomeTopo() {
@@ -1116,39 +1211,28 @@ function popularSelectUsuarios() {
 
 function verificarStatusSenhaUsuario() {
   const id = document.getElementById("reg-nome-select").value;
-  const u = usuarios.find(x => x.id === id);
+
   const confirmInput = document.getElementById("reg-senha-confirm");
   document.getElementById("reg-senha").value = "";
   confirmInput.value = "";
-  confirmInput.style.display = (u && !u.senha) ? "block" : "none";
+  confirmInput.style.display = "none";
 }
 
 async function fazerLogin() {
   const id = document.getElementById("reg-nome-select").value;
   const senha = document.getElementById("reg-senha").value.trim();
-  const confirm = document.getElementById("reg-senha-confirm").value.trim();
-  if (!id || !senha) return alert("Selecione seu usuário e digite a senha.");
-  const u = usuarios.find(x => x.id === id);
-  if (!u) return alert("Usuário não encontrado.");
-
-  let nivelAcesso = obterNivelAcesso(u);
-  if(nivelAcesso === 'bloqueado') return alert("ACESSO NEGADO: Não tem permissão para entrar neste aplicativo.");
-
-  if (!u.senha) {
-    if (senha !== confirm) return alert("As senhas não conferem.");
-    try { await db.collection("usuarios").doc(id).update({ senha }); u.senha = senha; } 
-    catch (e) { console.error(e); return alert("Erro ao salvar senha no servidor."); }
-  } else if (u.senha !== senha) {
-    return alert("Senha incorreta.");
-  }
-
-  currentUser = { id: u.id, nome: u.nome, role: nivelAcesso };
-  localStorage.setItem("dexco_user", JSON.stringify(currentUser));
-  document.getElementById("registro-modal").style.display = "none";
-  aplicarPermissoes();
-  atualizarNomeTopo();
-  renderizar();
-  toast(`Bem-vindo(a), ${u.nome}!`, "sucesso");
+  
+  if(!id||!senha)return alert('Selecione o nome e preencha a senha.');
+  const btn=el('box-login-normal').querySelector('button');if(btn.disabled)return;
+  btn.disabled=true;
+  try{
+    const u=(await db.collection('usuarios').doc(id).get({source:'server'})).data();
+    if(!u||obterNivelAcesso(u)==='bloqueado')return alert('Acesso indisponível.');
+    if(!u.senha)return alert('Ative sua conta no IAM antes de entrar.');
+    if(u.senha!==senha)return alert('Senha incorreta.');
+    iniciarSessao(id);
+  }catch(e){toast('Não foi possível verificar o acesso no servidor.','erro')}
+  finally{el('reg-senha').value='';btn.disabled=false}
 }
 
 function fazerLogout() {
@@ -1156,7 +1240,7 @@ function fazerLogout() {
 }
 
 function fazerLogoutSemConfirmacao() { 
-  localStorage.removeItem('dexco_user'); 
+  pararIAM?.();escutas.forEach(f=>f());geracao++;currentUser=null;
   location.reload(); 
 }
 
@@ -1174,37 +1258,41 @@ function aplicarPermissoes() {
   if (!priv && isPageActive("page-revisao")) { document.getElementById("rev-confirmacao").close(); fecharForms(); }
   show("btn-novo-tag", priv, "block"); 
   show("side-importar-excel", master);
-  show("side-baixar-json", master);
-  show("side-restaurar-json", master);
+  show("side-baixar-json", mestreTotal());
+  show("side-restaurar-json", mestreTotal());
   
-  document.getElementById("side-admin").hidden = !priv;
+
   
   atualizarMetricas();
 }
 
 function atualizarMetricas() {
-  document.getElementById("metric-tags").innerText = equipamentos.length;
-  document.getElementById("metric-operacao").innerText = motores.filter(m => m.tipo === "atual").length;
+  document.getElementById("metric-tags").innerText = daLinha().length;
+  document.getElementById("metric-operacao").innerText = motores.filter(m => m.tipo === "atual" && m.linha===linhaAtiva).length;
   document.getElementById("metric-estoque").innerText = motores.filter(m => m.tipo === "reserva").length;
   document.getElementById("metric-manutencao").innerText = motores.filter(m => m.tipo === "manutencao").length;
 }
 
 function desenharTabs() {
   const nav = document.getElementById("tabs-navegacao");
-  const manutCount = motores.filter(m => m.tipo === "manutencao").length;
-  const areas = [...Object.keys(hierarquiaAreas), "Estoque", "Manutenção"];
-  nav.innerHTML = areas.map(a => {
-    const label = a === "Estoque" ? "Estoque Geral" : (a === "Manutenção" && manutCount > 0 ? `Manutenção (${manutCount})` : a);
-    const warn = a === "Manutenção" && manutCount > 0 ? " warn" : "";
-    return `<button class="tab ${a === areaAtiva ? "active" : ""}${warn}" onclick="selecionarArea('${arg(a)}')">${esc(label)}</button>`;
+  const areas=Object.keys(hierarquiaAreas);
+ const comum=areasEspeciais.includes(areaAtiva);
+ el('contexto').textContent=linhaAtiva?' · '+(comum?areaAtiva:linhaAtiva):'';
+ el('sidebar').querySelectorAll('[data-linha],[data-area]').forEach(b=>{
+   const ativo=comum?b.dataset.area===areaAtiva:b.dataset.linha===linhaAtiva;
+   b.classList.toggle('active',ativo);b.setAttribute('aria-pressed',String(ativo));
+ });
+ nav.hidden=false;
+ nav.innerHTML=areas.map(a=>{
+ return '<button class="tab '+(a===areaAtiva?'active':'')+'" onclick="selecionarArea(\''+arg(a)+'\')">'+esc(a)+'</button>';
   }).join("");
   desenharSubtabs();
 }
 
 function desenharSubtabs() {
   const sub = document.getElementById("tabs-subnavegacao");
-  if (areasEspeciais.includes(areaAtiva)) {
-    sub.style.display = "none"; sub.innerHTML = ""; subAreaAtiva = ""; return;
+  if (areasEspeciais.includes(areaAtiva)||!isPageActive("page-visualizacao")) {
+    sub.style.display = "none"; if(areasEspeciais.includes(areaAtiva)){sub.innerHTML="";subAreaAtiva=""} return;
   }
   sub.style.display = "flex";
   const subs = hierarquiaAreas[areaAtiva] || [];
@@ -1213,7 +1301,7 @@ function desenharSubtabs() {
 }
 
 function selecionarArea(area) {
-  areaAtiva = area;
+  areaAtiva = area;chavesPesquisa.forEach(c=>el('busca-'+c).value='');
   if (!areasEspeciais.includes(areaAtiva)) subAreaAtiva = (hierarquiaAreas[areaAtiva] || [])[0] || "";
   const search = document.getElementById("global-search");
   if (search) search.value = "";
@@ -1255,7 +1343,7 @@ function showPage(id) {
   document.getElementById("tabs-subnavegacao").style.display = isList && !areasEspeciais.includes(areaAtiva) ? "flex" : "none";
 }
 
-function fecharForms() { showPage("page-visualizacao"); }
+function fecharForms() { showPage("page-visualizacao");renderizar(); }
 
 function abrirCadastroEquip(modoEdicao = false) {
   if (!modoEdicao && !isPrivileged()) return toast("Acesso negado. Requer permissão Master ou Sênior.", "erro");
@@ -1302,58 +1390,111 @@ function editarEquip(tag) {
   alterarFoto("eq", eq.fotoEquip || "", false);
 }
 
-async function salvarEquip() {
-  const tag = document.getElementById("eq-tag").value.trim().toUpperCase();
-  const descricao = document.getElementById("eq-desc").value.trim();
-  const macroArea = document.getElementById("eq-area-main").value;
-  const subArea = document.getElementById("eq-subarea").value;
-  const modo = document.getElementById("eq-modo-edicao").value;
-  const original = document.getElementById("eq-tag-original").value;
-
-  if (!tag.startsWith("AG-")) return alert("O TAG precisa conter a identificação padrão AG-.");
-  if (!modo && equipamentos.some(e => e.tag === tag)) return alert("TAG já existente.");
-
-  fecharForms();
-  selecionarArea(macroArea);
-  setTimeout(() => selecionarSubArea(subArea), 80);
-  
-  toast(`Enviando TAG ${tag} para a nuvem...`);
-
-  try {
-    const fotoFinal = fotoEquipTemp; 
-    const anterior = equipamentos.find(e => e.tag === original);
-    const eqFinal = { tag, area: subArea, macroArea, descricao };
-    if (!modo || original !== tag) Object.assign(eqFinal, { ...anterior, ...eqFinal, fotoEquip: fotoFinal || "", historico: anterior?.historico || [] });
-    else if (fotoEditada.eq) eqFinal.fotoEquip = fotoFinal;
-
-    if (modo && original && tag !== original) {
-      await db.collection("equipamentos").doc(original).delete();
-      for (const m of motores.filter(m => m.tagVinculado === original)) {
-        await db.collection("motores").doc(m.id).set({ ...m, tagVinculado: tag }, { merge: true });
-      }
-    }
-
-    if (modo && tag === original) await db.collection("equipamentos").doc(tag).update(eqFinal);
-    else await db.collection("equipamentos").doc(tag).set(eqFinal);
-    toast(`TAG ${tag} salvo com sucesso.`, "sucesso");
-  } catch (e) {
-    console.error(e);
-    toast(`Erro ao salvar TAG ${tag}.`, "erro");
-  }
+const daLinha=()=>equipamentos.filter(e=>e.linha===linhaAtiva);
+const visivelNaLinha=m=>m.tipo==='atual'?m.linha===linhaAtiva:m.tipo!=='naoClassificado'||m.linha===linhaAtiva;
+const codigoFR=v=>/^(FR|FA)\d{4}$/.test(v);
+function chaveCodigoMotor(v){
+ const s=String(v??'').trim().toUpperCase().replace(/[\s-]/g,'');
+ return s.replace(/^(FR|FA)(\d{1,4})$/,(_,p,n)=>p+n.padStart(4,'0'));
+}
+function localOficial(v){return enderecoMotor(v)||(/^oficina(?:\s|$)/i.test(v)?v.trim():'')}
+function movimentacao(old,tipo,tag,data){
+ const origem=old?.tipo==='atual'?old.tagVinculado:'',destino=tipo==='atual'?tag:'';
+ const linha=destino?linhaTag(destino):'COMUM';
+ if((origem&&!pode(linhaTag(origem)))||(tipo==='atual'&&!pode(linha)))throw Error('Confira o acesso à linha e o TAG.');
+ const x={tipo,linha,tagVinculado:destino};
+ if(origem&&origem!==destino)x.dataSaidaVaga=data;
+ if(destino&&origem!==destino)x.dataInstalacao=data;
+ if(old?.tipo==='reserva'&&tipo!=='reserva')x.dataSaidaEstoque=data;
+ if(old?.tipo!=='reserva'&&tipo==='reserva')x.dataEntradaEstoque=data;
+ if(tipo!=='reserva')Object.assign(x,{localEstoque:'',observacaoEstoque:''});
+ return x;
+}
+function checarMotor(m){
+ if(m&&(!['atual','reserva','manutencao','naoClassificado'].includes(m.tipo)||
+ (['reserva','manutencao'].includes(m.tipo)&&(m.linha!=='COMUM'||m.tagVinculado))||
+ (m.tipo==='atual'&&(!pode(m.linha)||linhaTag(m.tagVinculado)!==m.linha))||(m.tipo==='naoClassificado'&&!pode(m.linha))))throw Error('Cadastro indisponível para este perfil.');
+}
+function filtrarRelatorio(filtro){
+ const tags=new Set(daLinha().filter(e=>e.macroArea===filtro||hierarquiaAreas[filtro]?.includes(e.area)).map(e=>e.tag));
+ return motores.filter(m=>filtro==='Todas'?visivelNaLinha(m):filtro==='Estoque'?m.tipo==='reserva':filtro==='Manutenção'?m.tipo==='manutencao':tags.has(m.tagVinculado));
+}
+let fornecedores=null,consultaFornecedores=null;
+const cacheReparos=new Map();
+async function reparosDe(ids,forcar=false){
+ const lista=[...new Set(ids.filter(id=>id&&!id.includes('/')))];
+ const falta=lista.filter(id=>forcar||!cacheReparos.has(id)||Date.now()-cacheReparos.get(id).hora>30000);
+ const campo=firebase.firestore.FieldPath.documentId();
+ for(let i=0;i<falta.length;i+=30){
+ const grupo=falta.slice(i,i+30),s=await db.collection('equipamentos_reparo').where(campo,'in',grupo).get({source:'server'});
+ const itens=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}]));
+ for(const id of grupo)cacheReparos.set(id,{hora:Date.now(),valor:itens.get(id)})}
+ return new Map(lista.map(id=>[id,cacheReparos.get(id)?.valor]).filter(([,r])=>r&&r.status!=='concluido'));
+}
+async function carregarFornecedores(){
+ try{
+ if(!fornecedores||Date.now()-fornecedores.hora>86400000){
+ consultaFornecedores??=db.collection('equipamentos_reparo').get({source:'server'}).then(s=>{
+ const nomes=new Set(s.docs.map(d=>d.data().empresa?.trim()).filter(v=>v&&v!=='A Definir'));
+ fornecedores={hora:Date.now(),nomes};
+ }).finally(()=>consultaFornecedores=null);
+ await consultaFornecedores}
+ el('list-fornecedores').replaceChildren(...[...fornecedores.nomes].sort().map(n=>new Option(n,n)))
+ }catch(e){toast('Sugestões de fornecedores indisponíveis.','erro')}
+}
+async function salvarEquip(){
+  if(!escritaPermitida())return;
+ const tag=el('eq-tag').value.trim().toUpperCase(),original=el('eq-tag-original').value,ant=tagsIndex.get(original);
+ const mudar=tag!==original,btn=el('btn-salvar-eq'),linha=linhaAtiva;
+ if(!/^AG-[A-Z0-9_-]+$/.test(tag)||!el('eq-subarea').value)return alert('Confira o TAG e a subárea.');
+ if((original&&!ant)||(ant&&ant.linha!==linha)||(!isPrivileged()&&mudar))return toast('Operação indisponível.','erro');
+ const dados={tag,linha,area:el('eq-subarea').value,macroArea:el('eq-area-main').value,descricao:el('eq-desc').value.trim()};
+ if(fotoEditada.eq||!original)dados.fotoEquip=fotoEquipTemp;
+ btn.disabled=true;
+ try{await transacao(async tx=>{
+ const ref=db.collection('equipamentos').doc(ant?.id||tag),atual=await tx.get(ref);
+ if(atual.exists!==!!ant||(ant&&atual.data().linha!==linha))throw Error('TAG indisponível ou alterado.');
+ if(!mudar){tx.update(ref,isPrivileged()?dados:fotoEditada.eq?{fotoEquip:fotoEquipTemp}:{fotoEquip:atual.data().fotoEquip||''});return}
+ const destino=db.collection('equipamentos').doc(tag);
+ if(original&&(await tx.get(destino)).exists)throw Error('TAG de destino indisponível.');
+ const vinculados=original?await relacionados(tx,original):[];
+ for(const m of vinculados)tx.update(m.ref,{tagVinculado:tag});
+ if(original)tx.delete(ref);
+ const novo={historico:[],...atual.data(),...dados};delete novo.id;tx.set(destino,novo)
+ });fecharForms();areaAtiva=dados.macroArea;selecionarSubArea(dados.area);toast('TAG salvo.','sucesso')}
+ catch(e){toast(e.message,'erro')}finally{btn.disabled=false}
+}
+async function relacionados(tx,tag){
+ const s=await db.collection('motores').where('tagVinculado','==',tag).get({source:'server'});
+ const docs=await Promise.all(s.docs.map(d=>tx.get(d.ref)));
+ if(docs.some(d=>!d.exists||d.data().tagVinculado!==tag||d.data().linha!==linhaAtiva))throw Error('Confira os vínculos do TAG.');
+ return docs;
+}
+async function excluirEquipamento(tag){
+  if(!escritaPermitida())return;
+ const eq=tagsIndex.get(tag);
+ if(!isPrivileged()||eq?.linha!==linhaAtiva||!confirm('Excluir '+tag+' e retornar os motores ao estoque?'))return;
+ try{await transacao(async tx=>{
+ const ref=db.collection('equipamentos').doc(eq.id),s=await tx.get(ref);
+ if(!s.exists||s.data().linha!==linhaAtiva||s.data().tag!==tag)throw Error('TAG alterado.');
+ const docs=await relacionados(tx,tag),data=new Date().toISOString();
+ for(const m of docs)tx.update(m.ref,{...movimentacao(m.data(),'reserva','',data),localEstoque:'',observacaoEstoque:'Vaga excluída',historicoMovimentacoes:camposArray.arrayUnion({data,status:'reserva',tagOrigem:tag,linha:linhaAtiva,operador:getOperador(),descricao:'Vaga '+tag+' excluída. Retorno ao estoque.'})});
+ tx.delete(ref)});toast('TAG excluído.','sucesso')}catch(e){toast(e.message,'erro')}
+}
+async function excluirMotor(id){
+  if(!escritaPermitida())return;
+ const m=motorIndex.get(id);
+ if(!m||!isPrivileged()||!visivelNaLinha(m)||!confirm('Excluir permanentemente '+id+'?'))return;
+ try{await transacao(async tx=>{
+ const ref=db.collection('motores').doc(id),s=await tx.get(ref),r=await tx.get(db.collection('equipamentos_reparo').doc(id));
+ checarMotor(s.data());if(!s.exists||estadoSap(s.data())!==estadoSap(m)||r.exists&&r.data().status!=='concluido')throw Error('Cadastro alterado ou em reparo.');
+ const links=await db.collection('equipamentos').where('historico','array-contains',id).get({source:'server'});
+ const docs=await Promise.all(links.docs.map(d=>tx.get(d.ref)));
+ if(docs.some(d=>!d.exists||!['master','senior'].includes(perfis[d.data().linha])))throw Error('Exclusão exige acesso a todos os vínculos.');
+ for(const d of docs)tx.update(d.ref,{historico:camposArray.arrayRemove(id)});
+ tx.delete(ref)});toast('Motor excluído.','sucesso')}catch(e){toast(e.message,'erro')}
 }
 
-function excluirEquipamento(tag) {
-  if (!isPrivileged()) return toast("Acesso negado.", "erro");
-  if (!confirm(`Excluir permanentemente o TAG ${tag}? Motores operando nesta vaga retornarão ao estoque.`)) return;
-  const agora = new Date().toISOString();
-  db.collection("equipamentos").doc(tag).delete();
-  motores.filter(m => m.tagVinculado === tag && m.tipo === "atual").forEach(m => {
-    const hist = m.historicoMovimentacoes || [];
-    hist.push({ data: agora, status: "reserva", descricao: `Vaga ${tag} excluída. Ativo movido para estoque. [Téc: ${getOperador()}]` });
-    db.collection("motores").doc(m.id).set({ ...m, tipo: "reserva", tagVinculado: "", localEstoque: "", observacaoEstoque: "Vaga excluída", dataSaidaVaga: agora, dataEntradaEstoque: agora, historicoMovimentacoes: hist });
-  });
-  toast(`TAG ${tag} excluído.`, "sucesso");
-}
 
 function abrirCadastroMotor(tagOrigem = "") {
   const eq = equipamentos.find(e => e.tag === tagOrigem);
@@ -1363,6 +1504,7 @@ function abrirCadastroMotor(tagOrigem = "") {
   document.getElementById("title-motor").innerText = tagOrigem ? "Adicionar motor" : "Lançar Ativo Motor";
   document.getElementById("mt-id-original").value = "";
   document.getElementById("mt-tag-origem").value = tagOrigem;
+  el("mt-tag-vinculo").value="";
   document.getElementById("mt-contexto-tag").classList.toggle("hidden", !tagOrigem);
   document.getElementById("mt-contexto-codigo").textContent = tagOrigem;
   document.getElementById("mt-contexto-detalhes").textContent = eq
@@ -1396,8 +1538,8 @@ function editarMotor(idMotor) {
 
   const m = motores.find(x => x.id === idMotor);
   if (m) {
-    const isFrFa = /^(FR|FA)\d{4}$/.test(m.id);
-    const hasSerial = m.serial && m.serial.trim();
+    const isFrFa = codigoFR(m.id);
+    const hasSerial = m.serial && String(m.serial).trim();
     document.getElementById("mt-id").readOnly = isFrFa;
     if (!isFrFa) document.getElementById("mt-id").value = "";
     document.getElementById("mt-serial").readOnly = !!hasSerial;
@@ -1423,7 +1565,7 @@ function popularTagsParaVinculo() {
   const sub = document.getElementById("mt-filtro-subarea").value;
   const sel = document.getElementById("mt-tag-vinculo");
   const current = sel.value;
-  const filtrados = equipamentos.filter(e => e.area === sub);
+  const filtrados = daLinha().filter(e => e.area === sub);
   sel.innerHTML = `<option value="">-- Escolha um Equipamento --</option>` + filtrados.map(e => `<option value="${esc(e.tag)}">${esc(e.tag)}</option>`).join("");
   if (filtrados.some(e => e.tag === current)) sel.value = current;
 }
@@ -1431,7 +1573,7 @@ function popularTagsParaVinculo() {
 function buscarDadosMotor(id) {
   if (!id) return;
   const val = id.trim().toUpperCase();
-  const m = motores.find(x => x.id === val || (x.serial && x.serial.toUpperCase() === val));
+  const m = motores.find(x => chaveCodigoMotor(x.id) === chaveCodigoMotor(val) || (x.serial && String(x.serial).toUpperCase() === val));
   if (!m) return;
 
   document.getElementById("mt-id").value = m.id;
@@ -1458,11 +1600,10 @@ function buscarDadosMotor(id) {
   } else if (m.tipo === "manutencao") {
     db.collection("equipamentos_reparo").doc(m.id).get().then(doc => {
       if (!doc.exists || sessaoBusca !== sessaoMotor || document.getElementById("preview-mt").dataset.motor !== m.id) return;
-      const d = doc.data();
-      document.getElementById("mt-fornecedor").value = (d.empresa && d.empresa !== "A Definir") ? d.empresa : "";
-      document.getElementById("mt-nota-manutencao").value = d.nota || "";
-      if(d.dataEnvio) document.getElementById("mt-data-envio").value = d.dataEnvio;
-      if(d.dataPrevista) document.getElementById("mt-data-prevista").value = d.dataPrevista;
+      const d=doc.data();
+      for(const [campo,valor] of Object.entries({"mt-fornecedor":d.empresa==="A Definir"?"":d.empresa,"mt-nota-manutencao":d.nota,"mt-data-envio":d.dataEnvio,"mt-data-prevista":d.dataPrevista})){
+        if(!el(campo).dataset.editado&&valor!=null)el(campo).value=valor;
+      }
     });
   }
 
@@ -1520,13 +1661,14 @@ function instaladoNaData(m, tag, dia) {
 }
 
 async function salvarMotor() {
+  if(!escritaPermitida())return;
   const idOriginal = document.getElementById("mt-id-original").value;
   let id = document.getElementById("mt-id").value.trim().toUpperCase();
   const serial = document.getElementById("mt-serial").value.trim();
   const informacaoTecnica = document.getElementById("mt-info-tecnica").value.trim();
   const tipo = document.getElementById("mt-status").value;
   const digitado = document.getElementById("mt-local").value.trim();
-  const local = enderecoMotor(digitado) || (/^oficina(?:\s|$)/i.test(digitado) ? digitado : "");
+  const local=localOficial(digitado);
   const observacao = juntarObservacoes(local ? "" : digitado, document.getElementById("mt-observacao").value);
   const notes = document.getElementById("mt-notes").value.trim();
   const tagOrigem = document.getElementById("mt-tag-origem").value;
@@ -1537,7 +1679,7 @@ async function salvarMotor() {
   if (!dia || dia > diaLocal(registradoEm)) return alert("Escolha uma data de hoje ou anterior.");
   const now = retro ? dia : registradoEm;
 
-  const temFrFa = /^(FR|FA)\d{4}$/.test(id);
+  id=chaveCodigoMotor(id);const temFrFa = codigoFR(id);
   const temSerial = !!serial;
   if (!temFrFa && !temSerial) return alert("Insira FR/FA válido ou Serializado.");
   if (!temFrFa && temSerial) id = serial.toUpperCase();
@@ -1545,11 +1687,18 @@ async function salvarMotor() {
   if (tagOrigem && !equipamentos.some(e => e.tag === tagOrigem)) return alert("O TAG do cartão já não está disponível.");
   if (tipo === "atual" && !tagVinculo) return alert("Defina em qual TAG este motor está rodando.");
 
+  const atualPorCodigo=motores.find(m=>chaveCodigoMotor(m.id)===id);
+  if(atualPorCodigo&&(!idOriginal||idOriginal===atualPorCodigo.id))id=atualPorCodigo.id;
   const motorAnterior = tipo === "atual" && motores.find(m =>
     m.tipo === "atual" && m.tagVinculado === tagVinculo && m.id !== id && m.id !== idOriginal
   );
-  const original = motores.find(m=>m.id === (idOriginal || id));
+  const original=idOriginal?motorIndex.get(idOriginal):motorIndex.get(id);
+ 
+ if(!situacao())return toast('Aguarde a sincronização.','erro');
+ if(original?.tipo==='atual'&&original.linha!==linhaAtiva&&!confirm('Transferir o motor da '+original.linha+'?'))return;
+ if(serial&&motores.some(m=>m.serial===serial&&m.id!==(idOriginal||id)))return alert('Serializado já cadastrado.');
   const destino = tipo === "atual" ? tagVinculo : tagOrigem;
+  if(destino&&linhaTag(destino)!==linhaAtiva)return toast("Selecione a linha de destino antes de gravar.","erro");
   const tagsAfetados = [...new Set([destino,original?.tagVinculado].filter(Boolean))];
   const vagasLocais = equipamentos.filter(e=>tagsAfetados.includes(e.tag));
   const historicoApenas = retro && temMovimentoPosterior(original,vagasLocais,motores,dia);
@@ -1577,6 +1726,7 @@ async function salvarMotor() {
     };
 
     if (idOriginal && id !== idOriginal) {
+      if(!mestreTotal())throw Error("Alteração de código exige Master nas duas linhas para preservar os vínculos.");
       escrita.delete(db.collection("motores").doc(idOriginal));
       equipamentos.forEach(eq => {
         if (eq.historico && eq.historico.includes(idOriginal)) {
@@ -1593,12 +1743,10 @@ async function salvarMotor() {
     const tipoAntigo = motor.tipo;
     const tagAntiga = motor.tagVinculado;
 
-    const evento = { data:now, registradoEm, operador, tagOrigem:tagAntiga || "", tagDestino:tipo === "atual" ? tagVinculo : "" };
+    const evento = { linha:linhaTag(tagAntiga)||linhaTag(destino)||"COMUM",data:now, registradoEm, operador, tagOrigem:tagAntiga || "", tagDestino:tipo === "atual" ? tagVinculo : "" };
     if (tipo === "atual") {
       if (tipoAntigo !== "atual" || tagAntiga !== tagVinculo) {
-        motor.dataInstalacao = now;
-        if (tipoAntigo === "reserva" && old) motor.dataSaidaEstoque = now;
-        if (tipoAntigo === "atual" && tagAntiga !== tagVinculo) motor.dataSaidaVaga = now;
+
         motor.historicoMovimentacoes.push({ ...evento, status: "atual", descricao: `Instalado em operação no TAG ${tagVinculo}. [Téc: ${operador}]` });
       }
       motor.tipo = "atual";
@@ -1612,15 +1760,13 @@ async function salvarMotor() {
       if (anteriorNoTag) {
         const movimento = { ...evento, tagOrigem:tagVinculo,tagDestino:"", status: "reserva", descricao: `Sacado da vaga ${tagVinculo} por substituição. Retornou ao estoque. [Téc: ${operador}]` };
         escrita.update(db.collection("motores").doc(anteriorNoTag.id), {
-          tipo: "reserva", tagVinculado: "", localEstoque: "", observacaoEstoque:"Retorno de substituição",
+          ...movimentacao(anteriorNoTag,"reserva","",now), tagVinculado: "", localEstoque: "", observacaoEstoque:"Retorno de substituição",
           dataSaidaVaga: now, dataEntradaEstoque: now,
-          historicoMovimentacoes: firebase.firestore.FieldValue.arrayUnion(movimento)
+          historicoMovimentacoes: camposArray.arrayUnion(movimento)
         });
       }
     } else {
-      if (tipoAntigo === "atual") motor.dataSaidaVaga = now;
-      if (tipo === "reserva" && (!old || tipoAntigo !== "reserva")) motor.dataEntradaEstoque = now;
-      if (tipo === "manutencao" && tipoAntigo === "reserva") motor.dataSaidaEstoque = now;
+
 
       if (!old || tipoAntigo !== tipo || (tipo === "reserva" && camposEstoque(motor).endereco !== local)) {
         let msg = tipo === "manutencao" ? "Enviado para Reparo Externo/Manutenção." : `Movido para o Estoque no endereço [${local}].`;
@@ -1639,7 +1785,7 @@ async function salvarMotor() {
     if (tagHistorico) {
       const associados = anteriorNoTag ? [anteriorNoTag.id, id] : [id];
       escrita.update(db.collection("equipamentos").doc(tagHistorico), {
-        historico: firebase.firestore.FieldValue.arrayUnion(...associados)
+        historico: camposArray.arrayUnion(...associados)
       });
     }
     if (!old || tipo !== tipoAntigo || (tipo === "atual" && tagAntiga !== tagVinculo)) {
@@ -1647,15 +1793,19 @@ async function salvarMotor() {
         if (equipamentos.some(e=>e.tag === tag)) escrita.update(db.collection("equipamentos").doc(tag), { ultimaMovimentacao: now });
       }
     }
-    escrita.set(db.collection("motores").doc(id), motor);
+    Object.assign(motor,movimentacao(old,tipo,tagVinculo,now));escrita.set(db.collection("motores").doc(id), motor);
     return tipoAntigo;
   }
 
   try {
+    if(serial&&serial!==String(original?.serial||'')){
+      const repetidos=await db.collection('motores').where('serial','==',serial).get({source:'server'});
+      if(repetidos.docs.some(d=>d.id!==(idOriginal||id)))throw Error('Serializado indisponível.');
+    }
     const mesmoEstado = original && (!idOriginal || id===idOriginal) && original.tipo===tipo &&
       (tipo!=="atual" || original.tagVinculado===tagVinculo) &&
       (tipo!=="reserva" || enderecoComparavel(camposEstoque(original).endereco)===enderecoComparavel(local));
-    if (mesmoEstado && !retro && !motorAnterior && !tagOrigem) {
+    if (mesmoEstado && !retro && !motorAnterior && !tagOrigem && (!idOriginal||id===idOriginal)) {
       const alteracoes = {};
       if (serial !== (original.serial || "")) alteracoes.serial = serial;
       if (informacaoTecnica !== (original.denominacaoTecnica || "")) alteracoes.denominacaoTecnica = informacaoTecnica;
@@ -1664,7 +1814,10 @@ async function salvarMotor() {
         alteracoes.observacaoEstoque = observacao;
         alteracoes.localEstoque = local;
       }
-      const lote = db.batch();
+      await transacao(async lote=>{
+      const atual=await lote.get(db.collection('motores').doc(id));
+      if(!atual.exists||estadoSap(atual.data())!==estadoSap(original))throw Error('O cadastro mudou. Reabra o motor.');
+      checarMotor(atual.data());
       if (tipo==="manutencao") {
         const dadosReparo = {};
         const campos = [["mt-fornecedor","empresa",empresa],["mt-nota-manutencao","nota",nota],
@@ -1673,7 +1826,7 @@ async function salvarMotor() {
         if ("defeito" in dadosReparo) { alteracoes.notes=notes; alteracoes.notas=notes; }
         if (Object.keys(dadosReparo).length) {
           const ref=db.collection("equipamentos_reparo").doc(id);
-          const reparo=(await ref.get()).data();
+          const reparo=(await lote.get(ref)).data();
           if (!reparo || reparo.status==="pendente") {
             const novo={...reparo,...dadosReparo};
             dadosReparo.status = novo.empresa && novo.empresa!=="A Definir" && novo.nota ? "enviado" : "pendente";
@@ -1683,21 +1836,30 @@ async function salvarMotor() {
         }
       }
       if (Object.keys(alteracoes).length) lote.update(db.collection("motores").doc(id),alteracoes);
-      await lote.commit();
+      });
     } else {
       const salvarComLeituras = async tx => {
         const refMotor = db.collection("motores").doc(idOriginal || id);
         const refDestino = db.collection("motores").doc(id);
         const motorDoc = await tx.get(refMotor);
         const old = motorDoc.exists ? { ...motorDoc.data(), id:motorDoc.id } : null;
-        if (Boolean(original) !== Boolean(old) || (old && (old.tipo !== original.tipo || (old.tagVinculado || "") !== (original.tagVinculado || ""))))
+        checarMotor(old);if ((old&&original&&estadoSap(old)!==estadoSap(original))||Boolean(original) !== Boolean(old) || (old && (old.tipo !== original.tipo || (old.tagVinculado || "") !== (original.tagVinculado || ""))))
           throw Error("O motor mudou em outro dispositivo. Reabra o cadastro.");
-        if (idOriginal && idOriginal !== id && (await tx.get(refDestino)).exists) throw Error("Já existe um motor com o novo código.");
+        if(idOriginal&&idOriginal!==id){
+ const rem=await tx.get(db.collection('equipamentos_reparo').doc(idOriginal));
+ if(rem.exists)throw Error('Mudança de código exige conferir o reparo vinculado.');
+ }
+ if (idOriginal && idOriginal !== id && (await tx.get(refDestino)).exists) throw Error("Já existe um motor com o novo código.");
         const refsVaga = tagsAfetados.map(tag=>db.collection("equipamentos").doc(equipamentos.find(e=>e.tag===tag)?.id || tag));
         const docsVaga = await Promise.all(refsVaga.map(ref=>tx.get(ref)));
         const vagas = docsVaga.filter(d=>d.exists).map(d=>({...d.data(),tag:d.data().tag || d.id}));
+        if(vagas.length!==tagsAfetados.length||vagas.some(v=>!pode(v.linha)||v.linha!==linhaTag(v.tag)))throw Error('O TAG ou a linha mudou.');
         if (destino && !vagas.some(v=>v.tag===destino)) throw Error("O TAG selecionado não está mais disponível.");
-        const idsVaga = new Set(vagas.flatMap(v=>v.historico || []));
+        const idsVaga = new Set(retro?vagas.flatMap(v=>v.historico || []):[]);
+        if(tipo==='atual'){
+          const vinculados=await db.collection('motores').where('tagVinculado','==',destino).get({source:'server'});
+          vinculados.docs.forEach(d=>idsVaga.add(d.id))
+        }
         motores.filter(m=>tagsAfetados.includes(m.tagVinculado)).forEach(m=>idsVaga.add(m.id));
         idsVaga.delete(idOriginal || id);
         const docs = await Promise.all([...idsVaga].map(chave=>tx.get(db.collection("motores").doc(chave))));
@@ -1707,21 +1869,23 @@ async function salvarMotor() {
         if (precisaHistorico && !historicoApenas) throw Error("Há um lançamento posterior. Confira a data e grave novamente para revisar o histórico.");
         if (historicoApenas) {
           if (idOriginal && idOriginal!==id) throw Error("Mantenha o código original ao registrar somente no histórico.");
-          const evento = { data:now, registradoEm, operador, status:tipo, somenteHistorico:true, tagDestino:destino || "",
+          const evento = { data:now, registradoEm, operador, status:tipo, somenteHistorico:true,linha:linhaTag(destino)||"COMUM", tagDestino:destino || "",
             descricao: "Registro retroativo · " + (estadosMotor[tipo] || tipo) + (destino ? " · TAG "+destino : "") + (tipo==="reserva" && local ? " · "+local : ""), nota:notes };
-          const hist = firebase.firestore.FieldValue.arrayUnion(evento);
+          const hist = camposArray.arrayUnion(evento);
           if (old) tx.update(refMotor,{historicoMovimentacoes:hist});
-          else tx.set(refMotor,{id,serial,denominacaoTecnica:informacaoTecnica,tipo:"reserva",tagVinculado:"",fotoPlaca:fotoFinal || "",historicoMovimentacoes:[evento]});
+          else tx.set(refMotor,{id,serial,denominacaoTecnica:informacaoTecnica,tipo:"reserva",linha:"COMUM",tagVinculado:"",fotoPlaca:fotoFinal || "",historicoMovimentacoes:[evento]});
           if (destino) {
             const anteriores = tipo==="atual" ? ativos.filter(m=>instaladoNaData(m,destino,dia)) : [];
             const anterior = anteriores.length === 1 ? anteriores[0] : null;
-            if (anterior) tx.update(db.collection("motores").doc(anterior.id), {historicoMovimentacoes:firebase.firestore.FieldValue.arrayUnion({
+            if(anterior)checarMotor(anterior);
+            if (anterior) tx.update(db.collection("motores").doc(anterior.id), {historicoMovimentacoes:camposArray.arrayUnion({
               ...evento,status:"reserva", tagOrigem:destino,tagDestino:"",nota:"",descricao:"Substituição retroativa no TAG "+destino+" pelo motor "+id+"."
             })});
-            tx.update(refsVaga[tagsAfetados.indexOf(destino)],{historico:firebase.firestore.FieldValue.arrayUnion(...(anterior?[id,anterior.id]:[id]))});
+            tx.update(refsVaga[tagsAfetados.indexOf(destino)],{historico:camposArray.arrayUnion(...(anterior?[id,anterior.id]:[id]))});
           }
           return;
         }
+        if(ocupantes.some(m=>m.linha!==linhaAtiva))throw Error('Linha do ocupante inválida.');
         if (ocupantes.length>1 || ocupantes[0]?.id !== (motorAnterior || undefined)?.id)
           throw Error("A ocupação do TAG mudou. Confira o cartão antes de gravar novamente.");
         const refReparo = db.collection("equipamentos_reparo").doc(id);
@@ -1737,23 +1901,15 @@ async function salvarMotor() {
           if (novoCiclo) Object.assign(payload,{localReparo:"Externo",dataRetornoReal:""});
           tx.set(refReparo,payload,{merge:true});
         } else if (old?.tipo==="manutencao" && reparo && reparo.status!=="concluido") {
-          tx.update(refReparo,{status:"concluido",dataRetornoReal:dia,eventos:firebase.firestore.FieldValue.arrayUnion({
+          tx.update(refReparo,{status:"concluido",dataRetornoReal:dia,eventos:camposArray.arrayUnion({
             data:now,registradoEm,descricao:"Retorno para "+(estadosMotor[tipo] || tipo)+". [Téc: "+operador+"]"
           })});
         }
       };
-      if (navigator.onLine === false && !retro && tipo !== "atual") {
-        // O Firestore mantém a fila local das movimentações comuns feitas sem rede.
-        const lote = db.batch();
-        const localTx = {get:async ref=>ref.get({source:"cache"}), set:(...args)=>lote.set(...args),
-          update:(...args)=>lote.update(...args), delete:ref=>lote.delete(ref)};
-        await salvarComLeituras(localTx);
-        await lote.commit();
-      } else {
-        await db.runTransaction(salvarComLeituras);
-      }
+      await transacao(salvarComLeituras);
     }
     if (document.getElementById("page-cadastro-motor").dataset.sessao===versaoForm && isPageActive("page-cadastro-motor")) fecharForms();
+    cacheReparos.delete(id);if(empresa)fornecedores?.nomes.add(empresa);
     toast(historicoApenas ? "Movimentação registrada somente no histórico." : "Motor salvo com sucesso.", "sucesso");
   } catch (e) {
     console.error(e);
@@ -1773,7 +1929,7 @@ function abrirHistoricoModal(idMotor) {
   const m = motores.find(x => x.id === idMotor);
   if (!m) return;
   document.getElementById("hist-modal-title").innerText = `Histórico: ${m.id}`;
-  const logs = logsOrdenados(m.historicoMovimentacoes);
+  const logs = logsOrdenados(m.historicoMovimentacoes).filter(permitidoEvento);
   document.getElementById("timeline-content").innerHTML = logs.length ? logs.map(l => `
     <div class="timeline-item ${esc(l.status || 'reserva')}">
       <div class="timeline-date">${esc(formatarDataBrasileira(l.data))}</div>
@@ -1787,9 +1943,9 @@ function fecharHistoricoModal() { document.getElementById("history-modal").style
 
 function abrirFeedGlobal() {
   const feed = [];
-  motores.forEach(m => {
+  motores.filter(visivelNaLinha).forEach(m => {
     if(m.historicoMovimentacoes && m.historicoMovimentacoes.length > 0) {
-      m.historicoMovimentacoes.forEach(h => { feed.push({ ...h, motorId: m.id }); });
+      m.historicoMovimentacoes.filter(permitidoEvento).forEach(h => { feed.push({ ...h, motorId: m.id }); });
     }
   });
   
@@ -1871,12 +2027,7 @@ function realcarTecnica(texto, termos) {
 }
 function pesquisaGlobal(cont, busca, filtros) {
   const termos = textoBusca(busca).split(/\s+/).filter(Boolean);
-  const porTag = new Map(equipamentos.map(e=>[e.tag,e]));
-  const historicos = new Map();
-  for (const eq of equipamentos) for (const id of eq.historico || []) {
-    if (!historicos.has(id)) historicos.set(id,[]);
-    historicos.get(id).push(eq);
-  }
+  const porTag=tagsIndex,historicos=historicoIndex;
   const daArea = eq=>!!eq && (eq.area === filtros.area || eq.macroArea === filtros.area);
   const inclui = valor=>{ const n=textoBusca(valor); return termos.every(v=>n.includes(v)); };
   const filtraMotor = m=>{
@@ -1887,9 +2038,9 @@ function pesquisaGlobal(cont, busca, filtros) {
     return inclui([m.id,m.serial,m.denominacaoTecnica,m.tagVinculado,eq?.descricao,eq?.area,m.localEstoque,camposEstoque(m).observacao,
       estadosMotor[m.tipo],...spec.tensao,...[...spec.polos].map(v=>v+" polos")].join(" "));
   };
-  const ativos=motores.filter(filtraMotor);
+  const ativos=motores.filter(visivelNaLinha).filter(filtraMotor);
   const soMotores=filtros.status || chavesPesquisa.slice(2).some(c=>filtros[c]);
-  const tags=soMotores ? [] : equipamentos.filter(eq=>
+  const tags=soMotores ? [] : daLinha().filter(eq=>
     (!filtros.area || daArea(eq)) && inclui([eq.tag,eq.descricao,eq.area,eq.macroArea].join(" ")));
   const destaque=[...termos,...chavesPesquisa.slice(2).map(c=>textoBusca(filtros[c])).filter(Boolean)];
   cont.innerHTML = ativos.map(m=>'<div class="tag-card">'+cardMotorGlobal(m,true,destaque)+'</div>').join("") +
@@ -1912,7 +2063,7 @@ function renderizar() {
 
   if (areaAtiva === "Estoque") listaMotores = motores.filter(m => m.tipo === "reserva");
   else if (areaAtiva === "Manutenção") listaMotores = motores.filter(m => m.tipo === "manutencao");
-  else listaEquip = equipamentos.filter(e => e.area === subAreaAtiva);
+  else listaEquip = daLinha().filter(e => e.area === subAreaAtiva);
 
   let html = "";
 
@@ -1931,8 +2082,8 @@ function renderizar() {
 }
 
 function cardEquipamento(eq, i, busca) {
-  const motorAtual = motores.find(m => m.tagVinculado === eq.tag && m.tipo === "atual");
-  const reservas = (eq.historico || []).map(id => motores.find(m => m.id === id)).filter(m => m && (!motorAtual || m.id !== motorAtual.id));
+  const motorAtual = porVaga.get(eq.tag);
+  const reservas = (eq.historico || []).map(id => motorIndex.get(id)).filter(m => m && (!motorAtual || m.id !== motorAtual.id));
   const desc = eq.descricao ? `<div class="tag-desc">📝 ${esc(eq.descricao)}</div>` : "";
   const del = isPrivileged() ? `<button class="mini-btn danger-btn" onclick="excluirEquipamento('${arg(eq.tag)}')">🗑️</button>` : "";
   let html = `<div class="tag-card">
@@ -1949,13 +2100,13 @@ function cardEquipamento(eq, i, busca) {
     html += `<button class="secondary-btn" style="width:100%;margin:6px 0 8px" onclick="toggleReservas('${wrp}',this)">${busca ? "👁️ Recolher" : "👁️ Ver"} Histórico / Reservas (${reservas.length})</button>`;
     html += `<div id="${wrp}" style="${busca ? "display:block" : "display:none"}">`;
     reservas.forEach(r => {
-      const cls = r.tipo === "manutencao" ? "manutencao" : r.tipo === "atual" ? "atual" : (/^(FR|FA)\d{4}$/.test(r.id) ? "reserva" : "hist-generico");
+      const cls = r.tipo === "manutencao" ? "manutencao" : r.tipo === "atual" ? "atual" : (codigoFR(r.id) ? "reserva" : "hist-generico");
       const label = r.tipo === "manutencao" ? "🛠️ HISTÓRICO — EM MANUTENÇÃO" : r.tipo === "atual" ? `🟢 HISTÓRICO — RODANDO NO TAG ${esc(r.tagVinculado)}` : cls === "hist-generico" ? "📋 HISTÓRICO — ATIVO SERIALIZADO" : "○ HISTÓRICO — DISPONÍVEL EM ESTOQUE";
       html += cardMotorDentro(r, cls, label, gerarGrelhaFotos(r.fotoPlaca, null), eq.tag);
     });
     html += `</div>`;
   }
-  html += `<button class="secondary-btn" style="width:100%;margin-top:6px" onclick="abrirCadastroMotor('${esc(arg(eq.tag))}')">➕ Adicionar motor</button></div>`;
+  html += `<button class="secondary-btn" style="width:100%;margin-top:6px" onclick="abrirCadastroMotor('${arg(eq.tag)}')">➕ Adicionar motor</button></div>`;
   return html;
 }
 
@@ -1966,7 +2117,7 @@ function cardMotorGlobal(m, pesquisa=false, termos=[]) {
 }
 
 function cardMotorDentro(m, cls, label, photos="", tagContext="", termos=[]) {
-  const codigo = /^(FR|FA)\d{4}$/.test(m.id) ? m.id : "Sem Tag FR/FA";
+  const codigo = codigoFR(m.id) ? m.id : "Sem Tag FR/FA";
   const data = [];
   if (m.dataInstalacao && m.tipo === "atual") data.push(`<span class="date-note">🚀 Em Operação desde: ${esc(formatarDataBrasileira(m.dataInstalacao))}</span>`);
   if (m.dataSaidaVaga) data.push(`<span class="date-note">🕒 Saiu da Operação em: ${esc(formatarDataBrasileira(m.dataSaidaVaga))}</span>`);
@@ -2029,17 +2180,20 @@ function subirReservaDireto(idMotor, tagAlvo) {
   document.getElementById("mt-serial-scan-btn").style.display="none";
 }
 
-function desvincularHistorico(idMotor, tag) {
+async function desvincularHistorico(idMotor, tag) {
+  if(!escritaPermitida())return;
   if (!isPrivileged()) return toast("Acesso negado.", "erro");
   if (!confirm(`Remover o histórico do motor ${idMotor} nesta vaga?`)) return;
   const eq = equipamentos.find(e => e.tag === tag);
-  if (!eq || !eq.historico) return;
-  eq.historico = eq.historico.filter(id => id !== idMotor);
-  db.collection("equipamentos").doc(eq.tag).set(eq);
-  toast("Vínculo histórico removido.", "sucesso");
+  if (!eq || eq.linha!==linhaAtiva || !eq.historico) return;
+  try{await transacao(async tx=>{
+ const ref=db.collection('equipamentos').doc(eq.id),snap=await tx.get(ref);
+ if(!snap.exists||snap.data().linha!==linhaAtiva||!isPrivileged())throw Error('TAG indisponível.');
+ tx.update(ref,{historico:camposArray.arrayRemove(idMotor)})
+});toast('Vínculo removido.','sucesso')}catch(e){toast(e.message,'erro')}
 }
 
-const revisao = { tipo:"motores", selecionados:new Set(), visiveis:[], previa:[], ocupados:new Map(), ativo:false, timer:0 };
+const revisao = { tipo:"motores", selecionados:new Set(), visiveis:[], previa:[], ativo:false, timer:0 };
 function abrirRevisao() {
   if (!isPrivileged()) return toast("Sem permissão para revisar cadastros.","erro");
   fecharSidebar(); showPage("page-revisao"); mudarTipoRevisao("motores");
@@ -2091,7 +2245,7 @@ function desenharRevisao() {
   }));
   const itens=[];
   if (deTags) {
-    for (const e of equipamentos) {
+    for (const e of daLinha()) {
       const tag=e.tag || e.id, ocupantes=ocupados.get(tag) || [], hist=e.historico || [];
       if (area && e.area!==area && e.macroArea!==area) continue;
       if ((vaga==="vazia" && ocupantes.length) || (vaga==="ocupada" && !ocupantes.length) || (vaga==="semHist" && hist.length)) continue;
@@ -2099,7 +2253,7 @@ function desenharRevisao() {
         hist.length+" no histórico"].filter(Boolean).join(" · "),vinculos:[...hist].sort(),bloqueado:!!ocupantes.length});
     }
   } else {
-    for (const m of motores) if (m.tipo==="naoClassificado") {
+    for (const m of motores) if (m.linha===linhaAtiva && m.tipo==="naoClassificado") {
       const tags=(vinculos.get(m.id)||[]).sort();
       itens.push({id:m.id,nome:m.id,detalhe:[m.serial && "Serial "+m.serial,m.denominacaoTecnica,camposEstoque(m).observacao || camposEstoque(m).endereco,
         m.tagVinculado,tags.length ? "TAGs relacionados: "+tags.join(", ") : ""].filter(Boolean).join(" · "),vinculos:tags,bloqueado:!!m.tagVinculado});
@@ -2129,6 +2283,7 @@ document.getElementById("rev-lista").addEventListener("click",e=>{
   fecharForms(); limparPesquisa(); document.getElementById("global-search").value=x.nome; renderizar();
 });
 function prepararExclusao() {
+  if(!escritaPermitida())return;
   if (!isPrivileged() || revisao.ativo) return;
   clearTimeout(revisao.timer); desenharRevisao();
   revisao.previa=revisao.visiveis.filter(x=>!x.bloqueado && revisao.selecionados.has(x.id));
@@ -2139,24 +2294,25 @@ function prepararExclusao() {
   document.getElementById("rev-confirmacao").showModal();
 }
 async function excluirItemRevisado(colecao, item) {
+  if(!escritaPermitida())throw Error('Gravação indisponível.');
   const motor=colecao==="motores", ref=db.collection(colecao).doc(item.id);
-  await db.runTransaction(async tx=>{
+  await transacao(async tx=>{
     if (!isPrivileged()) throw Error("Permissão de exclusão indisponível.");
     const snap=await tx.get(ref);
     if (!snap.exists) return;
     const dados=snap.data();
     if (motor) {
-      if (dados.tipo!=="naoClassificado" || dados.tagVinculado) throw Error("O status ou o TAG do cadastro mudou.");
+      if (!pode(dados.linha)||dados.linha!==linhaAtiva||dados.tipo!=="naoClassificado" || dados.tagVinculado) throw Error("O status ou o TAG do cadastro mudou.");
       const reparo=await tx.get(db.collection("equipamentos_reparo").doc(item.id));
       if (reparo.exists && reparo.data().status!=="concluido") throw Error("Existe reparo em aberto.");
       const refs=await db.collection("equipamentos").where("historico","array-contains",item.id).get({source:"server"});
       const eqs=await Promise.all(refs.docs.map(d=>tx.get(d.ref)));
-      const presentes=eqs.filter(d=>d.exists && (d.data().historico || []).includes(item.id));
+      if(eqs.some(d=>!d.exists||!["master","senior"].includes(perfis[d.data().linha])))throw Error("Confira as permissões dos vínculos.");const presentes=eqs.filter(d=>d.exists && (d.data().historico || []).includes(item.id));
       const nomes=presentes.map(d=>d.data().tag || d.id).sort();
       if (JSON.stringify(nomes)!==JSON.stringify(item.vinculos)) throw Error("Os vínculos mudaram. Revise a seleção.");
-      presentes.forEach(d=>tx.update(d.ref,{historico:firebase.firestore.FieldValue.arrayRemove(item.id)}));
+      presentes.forEach(d=>tx.update(d.ref,{historico:camposArray.arrayRemove(item.id)}));
     } else {
-      if ((dados.tag || snap.id)!==item.nome || JSON.stringify([...(dados.historico || [])].sort())!==JSON.stringify(item.vinculos))
+      if (dados.linha!==linhaAtiva||(dados.tag || snap.id)!==item.nome || JSON.stringify([...(dados.historico || [])].sort())!==JSON.stringify(item.vinculos))
         throw Error("O TAG ou seu histórico mudou.");
       const vinculados=await db.collection("motores").where("tagVinculado","==",item.nome).get({source:"server"});
       const ids=new Set([...vinculados.docs.map(d=>d.id),...(dados.historico || [])]);
@@ -2167,6 +2323,7 @@ async function excluirItemRevisado(colecao, item) {
   });
 }
 async function confirmarExclusao() {
+  if(!escritaPermitida())return;
   if (revisao.ativo || !isPrivileged()) return;
   const itens=revisao.previa.slice(), grupo=revisao.tipo;
   if (!itens.length) return;
@@ -2187,23 +2344,13 @@ async function confirmarExclusao() {
   if (erros.length) alert("Cadastros preservados:\n"+erros.join("\n"));
 }
 
-function excluirMotor(id) {
-  if (!isPrivileged()) return toast("Acesso negado.", "erro");
-  if (!confirm(`Deletar permanentemente o motor ${id}?`)) return;
-  db.collection("motores").doc(id).delete();
-  equipamentos.forEach(eq => {
-    if (eq.historico && eq.historico.includes(id)) {
-      eq.historico = eq.historico.filter(h => h !== id); db.collection("equipamentos").doc(eq.tag).set(eq);
-    }
-  });
-  toast(`Motor ${id} deletado.`, "sucesso");
-}
+
 
 function gerarGrelhaFotos(f1, f2) {
   const fotos = [f1, f2].filter(Boolean);
   if (!fotos.length) return "";
   const cls = fotos.length === 1 ? "photos one" : "photos two";
-  return `<div class="${cls}">${fotos.map(f => `<img class="thumb" src="${esc(f)}" onclick='verFotoGrande(${JSON.stringify(f)})'>`).join("")}</div>`;
+  return `<div class="${cls}">${fotos.map(f => `<img class="thumb" src="${esc(f)}" loading="lazy" onclick="verFotoGrande(this.src)">`).join("")}</div>`;
 }
 
 function verFotoGrande(src) { document.getElementById("viewer-image").src = src; document.getElementById("image-viewer-modal").style.display = "flex"; }
@@ -2221,7 +2368,7 @@ function capturarMidia(input, previewId, tipo) {
     img.onload = () => {
         nativeImageObj = img;
         nativeRotation = 0;
-        currentCropTargetPreview = previewId;
+
         currentCropTargetVar = tipo;
         abrirCropperNativo();
     };
@@ -2257,13 +2404,7 @@ function desenharCanvasNativo() {
 
   let w = nativeImageObj.width;
   let h = nativeImageObj.height;
-  let scale;
-
-  if (nativeRotation === 90 || nativeRotation === 270) {
-      scale = Math.max(size / h, size / w);
-  } else {
-      scale = Math.max(size / w, size / h);
-  }
+  const scale=Math.max(size/w,size/h);
 
   const drawW = w * scale;
   const drawH = h * scale;
@@ -2300,7 +2441,7 @@ function sucessoAoEscanear(decodedText) {
     input.value = res;
     if (currentScanTargetId === "global-search") {
       const eq = equipamentos.find(e => e.tag === res.toUpperCase());
-      if (eq) { const macro = acharMacroPorSubarea(eq.area) || "Linha"; selecionarArea(macro); selecionarSubArea(eq.area); }
+  if(eq){trocarLinha(eq.linha);areaAtiva=eq.macroArea||acharMacroPorSubarea(eq.area);selecionarSubArea(eq.area);input.value=res}
       renderizar();
     } else if (currentScanTargetId === "eq-tag") { forcarPrefixoTag(input); } 
     else if (currentScanTargetId === "mt-serial") { input.value = res.replace(/[^0-9A-Za-z]/g, ""); buscarDadosMotor(input.value); }
@@ -2322,13 +2463,7 @@ function validarFormatoMotor(input) {
     input.value = l + n;
   } else input.value = input.value.replace(/[^0-9A-Za-z]/g,"");
 }
-function formatarMotorBlur(input) {
-  let v = input.value.toUpperCase().replace(/[^A-Z0-9]/g,"");
-  if ((v.startsWith("FR") || v.startsWith("FA")) && v.length > 2) {
-    const l = v.substring(0,2); const n = v.substring(2).replace(/[^0-9]/g,"").substring(0,4);
-    if (n) input.value = l + n.padStart(4, "0");
-  }
-}
+function formatarMotorBlur(input){input.value=chaveCodigoMotor(input.value)}
 function juntarObservacoes(...textos) {
   return [...new Set(textos.map(t => String(t || "").trim()).filter(t => t && t !== "-"))].join(" · ");
 }
@@ -2338,9 +2473,9 @@ function enderecoComparavel(valor) {
 function camposEstoque(m = {}) {
   const antigo = String(m.localEstoque || "").trim();
   const legado = String(m.localizacao || "").trim();
-  const oficial = v => Boolean(enderecoMotor(v)) || /^oficina(?:\s|$)/i.test(v);
+  const oficial=localOficial;
   const endereco = oficial(antigo) ? antigo :
-    (m.observacaoEstoque == null && enderecoMotor(legado) ? legado : "");
+    (m.observacaoEstoque == null && localOficial(legado) ? legado : "");
   const observacao = juntarObservacoes(antigo !== endereco ? antigo : "",
     m.observacaoEstoque ?? (legado !== endereco ? legado : ""));
   return { endereco, observacao };
@@ -2355,14 +2490,7 @@ function formatarDataBrasileira(iso) {
   return d.toLocaleDateString("pt-BR") + " às " + d.toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" });
 }
 
-async function carregarFornecedores() {
-  try {
-    const snap = await db.collection("equipamentos_reparo").get();
-    const set = new Set();
-    snap.forEach(doc => { const emp = doc.data().empresa; if (emp && emp !== "A Definir" && emp.trim()) set.add(emp.trim()); });
-    document.getElementById("list-fornecedores").innerHTML = [...set].map(e => `<option value="${esc(e)}">`).join("");
-  } catch(e) { console.error(e); }
-}
+
 
 async function gerarPDFMotor(idMotor) {
   const m = motores.find(x => x.id === idMotor); if (!m) return;
@@ -2392,7 +2520,7 @@ async function gerarPDFMotor(idMotor) {
 
   y += 4; doc.setFont("helvetica","bold"); doc.text("Histórico de Movimentações", margin, y); y += 6;
   doc.setFont("helvetica","normal"); doc.setFontSize(8);
-  const logs = logsOrdenados(m.historicoMovimentacoes).slice(0, 12);
+  const logs = logsOrdenados(m.historicoMovimentacoes).filter(permitidoEvento);
   if (!logs.length) doc.text("Sem movimentações registradas.", margin, y);
   logs.forEach(log => {
     if (y > 280) { doc.addPage(); y = 20; }
@@ -2402,11 +2530,11 @@ async function gerarPDFMotor(idMotor) {
   doc.save(`Ficha_Tecnica_${m.id}.pdf`); toast("PDF gerado.", "sucesso");
 }
 
-let modoExportacaoAtual = 'excel';
+
 function abrirModalExportacao(modo) {
-  modoExportacaoAtual = modo;
+
   const sel = document.getElementById("export-area-select");
-  sel.innerHTML = '<option value="Todas">👉 Exportar Inventário Completo</option>';
+  sel.innerHTML = '<option value="Todas">Linha ativa + estoque e manutenção</option>';
   Object.keys(hierarquiaAreas).forEach(macro => { sel.innerHTML += `<option value="${esc(macro)}">🏭 Filtro: Área ${esc(macro)}</option>`; });
   sel.innerHTML += '<option value="Estoque">📦 Filtro: Apenas Estoque</option>';
   sel.innerHTML += '<option value="Manutenção">🛠️ Filtro: Apenas Manutenção</option>';
@@ -2428,41 +2556,26 @@ async function executarExportacaoExcel() {
   document.getElementById("export-modal").style.display = "none";
   toast("Preparando planilha...", "info");
 
-  let listaMotores = motores;
-  if (filtro !== "Todas") {
-    if (filtro === "Estoque") { listaMotores = motores.filter(m => m.tipo === "reserva"); } 
-    else if (filtro === "Manutenção") { listaMotores = motores.filter(m => m.tipo === "manutencao"); } 
-    else {
-      const subs = hierarquiaAreas[filtro] || [];
-      const tagsFiltradas = equipamentos.filter(e => subs.includes(e.area) || e.macroArea === filtro).map(e => e.tag);
-      listaMotores = motores.filter(m => tagsFiltradas.includes(m.tagVinculado));
-    }
-  }
+  if(!situacao())return toast('Aguarde a sincronização.','erro');const listaMotores=filtrarRelatorio(filtro);
 
   if (listaMotores.length === 0) return toast("Nenhum dado encontrado para este filtro.", "erro");
 
-  const reparos = new Map();
-  const emManutencao = listaMotores.filter(m => m.tipo === "manutencao");
-  try {
-    await Promise.all(emManutencao.map(async m => {
-      const doc = await db.collection("equipamentos_reparo").doc(m.id).get();
-      if (doc.exists && doc.data().status !== "concluido") reparos.set(m.id, doc.data());
-    }));
+  let reparos;try{reparos=await reparosDe(listaMotores.filter(m=>m.tipo==='manutencao').map(m=>m.id));
   } catch (erro) {
     document.getElementById("export-modal").style.display = "flex";
     return toast("Não foi possível consultar os reparos. Tente exportar novamente.", "erro");
   }
   const rows = listaMotores.map(m => {
-    const histTags = equipamentos.filter(e => e.historico && e.historico.includes(m.id)).map(e => e.tag);
+    const histTags = (historicoIndex.get(m.id)||[]).map(e => e.tag);
     const estoque = camposEstoque(m);
     const reparo = reparos.get(m.id) || {};
     return {
-      "Código Motor": /^(FR|FA)\d{4}$/.test(m.id) ? m.id : "-", "Nº Serializado": m.serial || "-",
+      "Linha":m.linha||"COMUM","Código Motor": codigoFR(m.id) ? m.id : "-", "Nº Serializado": m.serial || "-",
       "Denominação do objeto técnico": m.denominacaoTecnica || "",
       "Status Atual": m.tipo === "naoClassificado" ? "Não classificado" : m.tipo === "atual" ? "Operação" : m.tipo === "reserva" ? "Estoque" : "Manutenção",
-      "TAG Atual": m.tagVinculado || "-", "Data Instalação": m.dataInstalacao ? new Date(m.dataInstalacao).toLocaleString("pt-BR") : "-",
-      "Data Saída do Equipamento": m.dataSaidaVaga ? new Date(m.dataSaidaVaga).toLocaleString("pt-BR") : "-",
-      "Data Entrada no Estoque": m.dataEntradaEstoque ? new Date(m.dataEntradaEstoque).toLocaleString("pt-BR") : "-",
+      "TAG Atual": m.tagVinculado || "-", "Data Instalação": m.dataInstalacao ? formatarDataBrasileira(m.dataInstalacao) : "-",
+      "Data Saída do Equipamento": m.dataSaidaVaga ? formatarDataBrasileira(m.dataSaidaVaga) : "-",
+      "Data Entrada no Estoque": m.dataEntradaEstoque ? formatarDataBrasileira(m.dataEntradaEstoque) : "-",
       "Histórico de Vagas Relacionadas": histTags.join(", ") || "Nenhuma",
       "Endereço de Estoque": m.tipo === "reserva" ? estoque.endereco : "",
       "Observação": m.tipo === "atual" ? "" : estoque.observacao,
@@ -2475,7 +2588,7 @@ async function executarExportacaoExcel() {
   });
 
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "Inventario_Ativos");
-  const nomeFicheiro = filtro === "Todas" ? "Completo" : filtro.replace(/[^A-Za-z0-9]/g, '');
+  const nomeFicheiro = linhaAtiva+"_"+(filtro==="Todas"?"Completo":chaveSap(filtro).replace(/ /g,""));
   XLSX.writeFile(wb, `Dexco_Inventario_${nomeFicheiro}_${new Date().toISOString().slice(0,10)}.xlsx`);
   toast("Download iniciado!", "sucesso");
 }
@@ -2485,16 +2598,7 @@ async function executarExportacaoPDFLote() {
   document.getElementById("export-modal").style.display = "none";
   toast("Preparando PDF de Lote... Aguarde.", "info");
 
-  let listaMotores = motores;
-  if (filtro !== "Todas") {
-      if (filtro === "Estoque") { listaMotores = motores.filter(m => m.tipo === "reserva"); }
-      else if (filtro === "Manutenção") { listaMotores = motores.filter(m => m.tipo === "manutencao"); }
-      else {
-          const subs = hierarquiaAreas[filtro] || [];
-          const tagsFiltradas = equipamentos.filter(e => subs.includes(e.area) || e.macroArea === filtro).map(e => e.tag);
-          listaMotores = motores.filter(m => tagsFiltradas.includes(m.tagVinculado));
-      }
-  }
+  if(!situacao())return toast('Aguarde a sincronização.','erro');const listaMotores=filtrarRelatorio(filtro);
 
   if (listaMotores.length === 0) return toast("Nenhum dado encontrado para este filtro.", "erro");
 
@@ -2541,15 +2645,15 @@ async function executarExportacaoPDFLote() {
       }
       doc.setFontSize(8); doc.setFont("helvetica","normal");
       
-      const codigo = /^(FR|FA)\d{4}$/.test(m.id) ? m.id : "-";
+      const codigo = codigoFR(m.id) ? m.id : "-";
       const serial = m.serial || "-";
       const status = m.tipo === "naoClassificado" ? "Não classificado" : m.tipo === "atual" ? "Operação" : m.tipo === "reserva" ? "Estoque" : "Manutenção";
       const local = m.tipo === "atual" ? m.tagVinculado : m.tipo === "reserva" ? camposEstoque(m).endereco : "";
       
       let data = "";
-      if(m.tipo === "atual" && m.dataInstalacao) data = new Date(m.dataInstalacao).toLocaleDateString("pt-BR");
-      else if(m.tipo === "reserva" && m.dataEntradaEstoque) data = new Date(m.dataEntradaEstoque).toLocaleDateString("pt-BR");
-      else if(m.tipo === "manutencao" && m.dataSaidaEstoque) data = new Date(m.dataSaidaEstoque).toLocaleDateString("pt-BR");
+      if(m.tipo === "atual" && m.dataInstalacao) data = formatarDataBrasileira(m.dataInstalacao);
+      else if(m.tipo === "reserva" && m.dataEntradaEstoque) data = formatarDataBrasileira(m.dataEntradaEstoque);
+      else if(m.tipo === "manutencao" && m.dataSaidaEstoque) data = formatarDataBrasileira(m.dataSaidaEstoque);
 
       const textoNota = juntarObservacoes(m.notes || m.notas, m.tipo !== "atual" ? camposEstoque(m).observacao : "");
       const notas = textoNota.length > 48 ? textoNota.slice(0, 48) + "..." : textoNota;
@@ -2567,7 +2671,7 @@ async function executarExportacaoPDFLote() {
       y += 6;
   });
 
-  const nomeFicheiro = filtro === "Todas" ? "Completo" : filtro.replace(/[^A-Za-z0-9]/g, '');
+  const nomeFicheiro = linhaAtiva+"_"+(filtro==="Todas"?"Completo":chaveSap(filtro).replace(/ /g,""));
   doc.save(`Dexco_Relatorio_${nomeFicheiro}_${new Date().toISOString().slice(0,10)}.pdf`);
   toast("PDF Lote gerado com sucesso!", "sucesso");
 }
@@ -2601,26 +2705,26 @@ function lerLinhasSap(workbook) {
     if (!linhas.some(l => l.some(v => String(v).trim()))) continue;
     preenchidas++;
     const abaInventario = chaveSap(nome) === "inventario ativos";
-    const cabecalhos = linhas.map(linha => linha.map(chaveSap));
+    const cabecalhos = linhas;
     const identificaInventario = cab => {
       const identificadores = camposInventario.slice(0, 2)
         .filter(opcoes => cab.some(c => opcoes.includes(c))).length;
       return identificadores === 2 || (abaInventario && identificadores === 1);
     };
-    const pos = cabecalhos.findIndex(cab =>
+    const pos = cabecalhos.findIndex(linha => {const cab=linha.map(chaveSap);return (
       identificaInventario(cab) ||
       camposSap.slice(0, 3).filter(opcoes => cab.some(c => opcoes.includes(c))).length >= 2
-    );
+    )});
     if (pos < 0) {
       if (["inventario ativos", "inventario ih08"].includes(chaveSap(nome)))
         throw Error("Cabeçalhos de inventário ausentes na aba " + nome + ".");
       continue;
     }
-    const cab = cabecalhos[pos];
+    const cab = cabecalhos[pos].map(chaveSap);
     const inventario = identificaInventario(cab);
     const campos = inventario ? camposInventario : camposSap;
     const idx = campos.map(opcoes => cab.findIndex(c => opcoes.includes(c)));
-    const idxTag=cab.indexOf("tag indicado"), idxHistorico=cab.indexOf("historico de vagas relacionadas");
+    const idxLinha=cab.indexOf("linha"),idxTag=cab.indexOf("tag indicado"), idxHistorico=cab.indexOf("historico de vagas relacionadas");
     const idxEndereco=cab.indexOf("endereco de estoque"), idxModelo=cab.indexOf("modelo original");
     const idxOrdenacao=cab.findIndex(c=>["campo de ordenacao","campo ordenacao","sort field"].includes(c));
     const idxLocalInstalacao=cab.findIndex(c=>["local de instalacao","local instalacao","installation location"].includes(c));
@@ -2641,7 +2745,7 @@ function lerLinhasSap(workbook) {
       const estoque=inventario ? valores[4] : "";
       const localizacao=inventario ? valores[6] : "";
       const campoOrdenacao=inventario ? String(valores[3] || "").trim() :
-        String(linha[idxOrdenacao >= 0 ? idxOrdenacao : idxLocalizacao] || "").trim();
+        String(linha[idxOrdenacao >= 0 ? idxOrdenacao : idxLocalizacao] || "").trim().replace(/^-$/,"");
       const localInstalacao=inventario ? "" : String(linha[idxLocalInstalacao] || "").trim().replace(/^\-$/g,"");
       const equipamentoSuperior=inventario ? "" : String(linha[idxEquipamentoSuperior] || "").trim().replace(/^\-$/g,"");
       const tagSAPdiferente=!inventario && equipamentoSuperior && campoOrdenacao &&
@@ -2657,7 +2761,7 @@ function lerLinhasSap(workbook) {
       const legado=relatorio && linha[idxModelo]==="Por abas";
       const enderecoInformado=String(linha[idxEndereco] || "").trim().replace(/^\-$/,"");
       const historicoInformado=String(linha[idxHistorico] || "").trim().replace(/^(?:nenhum[a]?|-)$/i,"");
-      resultado.push({serial,id:chaveCodigoMotor(codigo),denominacaoTecnica,local,tagInformado,localSAP,
+      resultado.push({serial,id:chaveCodigoMotor(codigo)||(/^\d+$/.test(serial)?serial:""),inventario,statusPlanilha:inventario?valores[5]:"",linhaPlanilha:String(linha[idxLinha]||(/^(fa|mdf)[12]$/i.test(nome)?nome:"")).toUpperCase().trim().replace(/^MDF/,"FA"),denominacaoTecnica,local,tagInformado,localSAP,
         campoOrdenacao:inventario ? "" : String(campoOrdenacao || "").trim(),
         equipamentoSuperior:inventario ? "" : String(equipamentoSuperior || "").trim(),tagSAPdiferente,legado,enderecoInformado,historicoInformado,
         apenasTag:!!(legado && !serial && !codigo),origem:nome+" · "+(pos+i+2)});
@@ -2679,7 +2783,7 @@ function indiceSap(lista, chave) {
 }
 
 function estadoSap(m) {
-  return JSON.stringify(["serial","denominacaoTecnica","tipo","tagVinculado","localEstoque","localizacao","observacaoEstoque"].map(k => String(m[k] || "")));
+  return JSON.stringify(["linha","serial","denominacaoTecnica","tipo","tagVinculado","localEstoque","localizacao","observacaoEstoque"].map(k => String(m[k] || "")));
 }
 
 function enderecoMotor(valor) {
@@ -2696,26 +2800,28 @@ function lerModeloPorAbas(workbook) {
       if ((!a && !c) || /^(MOTORES|TAG)$/i.test(a) || /EQUIPAMENTO/i.test(a)) return;
       if (!c && !/^(?:AG[- ]|\d+[A-Z]+\d+)/i.test(a)) return;
       const tag = a ? (/^AG-/i.test(a) ? a : "AG-"+a.replace(/^AG[- ]?/i,"")).toUpperCase() : "";
-      const id = normalizarMotorId(c);
-      entradas.push({id,serial:/^(FR|FA)\d{4}$/.test(id) ? "" : c, denominacaoTecnica:"",
+      const id = chaveCodigoMotor(c);
+      entradas.push({id,serial:codigoFR(id) ? "" : c, denominacaoTecnica:"",
         local:"",tagInformado:tag,origem:aba+" · "+(i+1),legado:true,apenasTag:!c,
-        descricaoTag:b, area:reconhecerSubarea(aba)});
+        descricaoTag:b, linhaPlanilha:/^(fa|mdf)[12]$/i.test(aba)?aba.toUpperCase().replace("MDF","FA"):""});
     });
   }
   if (!entradas.length) throw Error("Nenhuma linha de inventário ou de TAG e motor foi reconhecida.");
   return entradas;
 }
 
-async function consultarBaseImportacao() {
-  const docs = await Promise.all(["motores","equipamentos","equipamentos_reparo"].map(nome=>db.collection(nome).get({source:"server"})));
-  const registros = docs.map(snap=>snap.docs.map(d=>({...d.data(),id:d.id})));
-  const [motores,vagas,reparos] = registros;
-  return {motores,vagas, porId:indiceSap(motores,m=>chaveCodigoMotor(m.id)),
-    porSerial:indiceSap(motores,m=>String(m.serial || m.id)), porTag:indiceSap(vagas,e=>(e.tag || e.id).toUpperCase()),
-    vagasId:new Map(vagas.map(v=>[v.id,v])), ocupacao:indiceSap(motores.filter(m=>m.tipo==="atual"),m=>m.tagVinculado),
-    reparos:new Map(reparos.filter(r=>r.status!=="concluido").map(r=>[r.id,r]))};
+async function consultarBaseImportacao(linhas){
+ if(!situacao())throw Error('Aguarde a sincronização antes de importar.');
+ reindexar();
+ const vagas=equipamentos.slice(),lista=motores.slice(),porId=indiceSap(lista,m=>chaveCodigoMotor(m.id));
+ const ids=linhas.filter(l=>!l.ignorada&&!l.gravada&&!l.apenasTag).map(l=>porId.get(l.id)?.[0]?.id||l.id);
+ const reparos=await reparosDe(ids);
+ return {motores:lista,vagas,porId,porSerial:indiceSap(lista,m=>String(m.serial||m.id)),
+ porTag:indiceSap(vagas,e=>chaveTag(e.tag||e.id)),vagasId:new Map(vagas.map(v=>[v.id,v])),
+ ocupacao:indiceSap(lista.filter(m=>m.tipo==='atual'),m=>m.tagVinculado),reparos};
 }
-function chaveCodigoMotor(id) { return String(id || "").toUpperCase().replace(/[\s-]/g,""); }
+function chaveTag(v){return String(v||'').trim().toUpperCase().replace(/^AG[ -]*/,'AG-')}
+
 function novaPreviaImportacao(linhas,base,nome) {
   return {nome,base,linhas:linhas.map((l,n)=>({...l,n,original:{...l}})),escolhas:new Map(), gravando:false};
 }
@@ -2730,7 +2836,7 @@ function prepararLinhaImportada(l,base) {
   const doSerial = base.porSerial.get(serial) || [];
   const local = (l.local || "").trim();
   const busca = l.tagInformado || local;
-  const encontradas = base.porTag.get(busca.toUpperCase()) || [];
+  const encontradas = base.porTag.get(chaveTag(busca)) || [];
   const vaga = l.comentario ? null : (l.tagId ? base.vagasId.get(l.tagId) : encontradas.length===1 ? encontradas[0] : null);
   const tag = vaga ? vaga.tag || vaga.id : "";
   const ocupantes = base.ocupacao.get(tag) || [];
@@ -2738,35 +2844,41 @@ function prepararLinhaImportada(l,base) {
   const problemas = [];
   const p = {l,m,serial,vaga,tag,ocupantes,reparo,problemas,relacionados:[...new Set([...candidatos,...doSerial,...ocupantes])],
     id:m?.id || l.id, fontes:[l], alvo:"", manter:false, fecharReparo:false,vinculosExtras:[]};
-  if (l.tagSAPdiferente && !l.tagId) problemas.push("SAP indica TAGs divergentes em Campo de ordenação e Equipamento superior. Escolha o TAG correto.");
+  if(l.linhaPlanilha&&l.linhaPlanilha!=='COMUM'&&(!mestre(l.linhaPlanilha)||vaga&&vaga.linha!==l.linhaPlanilha))problemas.push('Confira a linha e a permissão do TAG.');
+ if((vaga&&!mestre(vaga.linha))||(m?.tipo==='atual'&&!mestre(m.linha)))problemas.push('Sem permissão Master na linha envolvida.');
+ if(l.statusPlanilha&&chaveSap(l.statusPlanilha)==='manutencao'&&m?.tipo!=='manutencao'&&!reparo)problemas.push('Registre o envio para manutenção no cadastro antes de importar.');
+ if(l.statusPlanilha&&chaveSap(l.statusPlanilha)==='operacao'&&!vaga)problemas.push('Selecione o TAG de operação.');
+ if(chaveSap(l.statusPlanilha)==='estoque'&&vaga&&!l.comentario)problemas.push('Estoque com TAG de operação. Confira o destino.');
+ if (l.tagSAPdiferente && !l.tagId) problemas.push("SAP indica TAGs divergentes em Campo de ordenação e Equipamento superior. Escolha o TAG correto.");
   for (const nome of new Set((l.historicoInformado || "").split(/[,;\n]/).map(v=>v.trim().toUpperCase()).filter(Boolean))) {
-    const candidatas=base.porTag.get(nome) || [];
+    const candidatas=base.porTag.get(chaveTag(nome)) || [];
     if (candidatas.length!==1) problemas.push("Confira o TAG do histórico: "+nome+".");
-    else if (candidatas[0].id!==vaga?.id && !(candidatas[0].historico || []).includes(p.id)) p.vinculosExtras.push(candidatas[0]);
+    else if(!mestre(candidatas[0].linha))problemas.push("Sem permissão no histórico.");else if (candidatas[0].id!==vaga?.id && !(candidatas[0].historico || []).includes(p.id)) p.vinculosExtras.push(candidatas[0]);
   }
   if (!l.apenasTag) {
     if (m?.tipo==="naoClassificado" && !l.motorConfirmado) problemas.push("Confirme se este cadastro antigo é um motor ou ignore a linha.");
-    const fr = /^(FR|FA)\d{4}$/.test(l.id);
-    const numerico = l.id===serial && /^\d+$/.test(l.id) && (m || l.legado);
+    const fr = codigoFR(l.id);
+    const numerico = l.id===serial && /^\d+$/.test(l.id) && (m||l.legado||l.inventario||l.motorConfirmado);
     if ((!fr && !numerico) || candidatos.length>1) problemas.push("Confira a identificação do motor.");
     if (!(l.legado && !l.serial) && !/^\d+$/.test(serial)) problemas.push("Informe um serializado numérico.");
     if (doSerial.some(outro=>outro.id!==p.id)) problemas.push("O serializado pertence a outro cadastro.");
   }
+  if(!m&&!l.apenasTag&&!l.legado&&!l.inventario&&!l.motorConfirmado&&!/\b(?:MOTOR(?:REDUTOR|ES)?|MOTOREDUTOR|MOTOBOMBA|ME|MR)\b/i.test(l.denominacaoTecnica))problemas.push('Confirme que o registro é um motor.');
   const pareceTag = l.tagInformado || l.tagId || encontradas.length || /^(AG[\s-]|(?:MDF\d+[- ])?\d+[A-Z]{1,5}\d+)/i.test(local);
   if (!vaga && pareceTag && !l.comentario) problemas.push("Confira o TAG indicado.");
   if (l.apenasTag && !vaga) problemas.push("Linha de vaga sem motor. Selecione um TAG existente ou ignore a linha.");
   if (ocupantes.length>1) problemas.push("O cadastro tem mais de um ocupante. Confira a vaga antes de instalar.");
-  const texto = local && (local.toUpperCase()!==busca.toUpperCase() || !vaga) ? local : "";
+  const texto = local && (chaveTag(local)!==chaveTag(busca) || !vaga) ? local : "";
   const informado = l.comentario && !texto ? busca : texto;
-  p.endereco = enderecoMotor(informado) || enderecoMotor(l.enderecoInformado);
-  p.observacao = enderecoMotor(informado) ? "" : informado;
+  p.endereco = localOficial(informado) || localOficial(l.enderecoInformado);
+  p.observacao = localOficial(informado) ? "" : informado;
   p.temLocal = !!(informado || p.endereco);
   p.origemTagId=(base.porTag.get(String(m?.tagVinculado || "").toUpperCase()) || [])[0]?.id;
   if (l.apenasTag) return p;
   if (vaga && l.reservaNoTag===vaga.id) p.alvo="reserva";
   const emReparo = m?.tipo==="manutencao" || reparo;
   if (emReparo) {
-    if (l.conduta==="manter") p.manter=true;
+    if (l.conduta==="manter"||(!l.conduta&&m?.tipo==="manutencao"&&chaveSap(l.statusPlanilha)==="manutencao"&&!tag)) p.manter=true;
     else if (l.conduta==="retornar") {
       p.fecharReparo=true;
       if (l.voltarEstoque) p.alvo="reserva";
@@ -2821,7 +2933,7 @@ function calcularPreviaImportacao(s) {
   const todas=s.linhas.filter(l=>!l.ignorada && !l.gravada);
   const equivalentes=new Map(), planos=[];
   for (const l of todas) {
-    const chave=JSON.stringify([l.id,l.serial,l.denominacaoTecnica,l.local,l.tagInformado,l.localSAP,l.campoOrdenacao,l.equipamentoSuperior,l.apenasTag,l.descricaoTag,l.legado,l.tagId,l.comentario,l.enderecoInformado,l.historicoInformado,l.adiada]);
+    const chave=JSON.stringify([l.linhaPlanilha,l.statusPlanilha,l.conduta,l.dia,l.substituir,l.voltarEstoque,l.motorConfirmado,l.id,l.serial,l.denominacaoTecnica,l.local,l.tagInformado,l.localSAP,l.campoOrdenacao,l.equipamentoSuperior,l.apenasTag,l.descricaoTag,l.legado,l.tagId,l.comentario,l.enderecoInformado,l.historicoInformado,l.adiada]);
     const anterior=equivalentes.get(chave);
     if (anterior) { anterior.fontes.push(l); continue; }
     const p=prepararLinhaImportada(l,s.base);
@@ -2882,11 +2994,12 @@ function editorImportacao(p,s) {
   const {l,m}=p;
   const campo=(rotulo,nome,valor,extra="")=>'<label>'+rotulo+'<input data-campo="'+nome+'" value="'+esc(valor || "")+'" '+extra+'></label>';
   let campos="";
+  if(l.linhaPlanilha&&l.linhaPlanilha!=="COMUM")campos+='<label>Linha da planilha<select data-campo="linha">'+[...new Set([l.linhaPlanilha,...permitidas().filter(mestre)])].map(v=>opcaoPrevia(v,v,l.linhaPlanilha)).join("")+'</select></label>';
   if (!l.apenasTag) campos+=campo("FR/FA","id",l.id)+campo("Serializado SAP","serial",l.serial)+campo("Informação técnica","tecnica",l.denominacaoTecnica);
   campos+=campo("Campo de ordenação ou observação","local",l.local);
   if (l.enderecoInformado) campos+=campo("Endereço de estoque","endereco",l.enderecoInformado);
   if (l.historicoInformado || l.original.historicoInformado) campos+=campo("TAGs do histórico (separados por vírgula)","historico",l.historicoInformado);
-  if (m?.tipo==="naoClassificado") campos+='<label class="linha-inteira"><span><input type="checkbox" data-campo="motorConfirmado" '+(l.motorConfirmado?'checked':'')+'> Conferi a descrição e confirmo que este equipamento é um motor</span></label>';
+  if (m?.tipo==="naoClassificado" || (!m && !l.apenasTag)) campos+='<label class="linha-inteira"><span><input type="checkbox" data-campo="motorConfirmado" '+(l.motorConfirmado?'checked':'')+'> Conferi a descrição e confirmo que este equipamento é um motor</span></label>';
   campos+=campo("Pesquisar TAG cadastrado","tag",l.tagId || "",'list="tags-importacao" placeholder="Digite o código do TAG"');
   if (l.tagInformado || l.tagId || /^(AG[\s-]|(?:MDF\d+[- ])?\d+[A-Z]{1,5}\d+)/i.test(l.local) || p.vaga) {
     if (!l.apenasTag) campos+='<label class="linha-inteira"><span><input type="checkbox" data-campo="comentario" '+(l.comentario?'checked':'')+'> Usar o TAG informado apenas como comentário de estoque</span></label>';
@@ -2912,7 +3025,7 @@ function cartaoLinhaImportada(p,s) {
   const problemas=p.problemas.join(" ");
   const referenciasSAP=[p.l.campoOrdenacao && "Ordenação: "+p.l.campoOrdenacao,p.l.localSAP && "Instalação: "+p.l.localSAP,
     p.l.equipamentoSuperior && "Superior: "+p.l.equipamentoSuperior].filter(Boolean).join(" · ");
-  return '<article class="imp-item"><div><b>'+esc(p.id || p.l.tagInformado || "Sem código")+'</b> · '+esc(p.fontes.map(l=>l.origem).join(" / "))+'</div><p>'+esc([p.serial,p.l.denominacaoTecnica].filter(Boolean).join(" · "))+'</p><p>'+esc(problemas || p.final)+'</p>'+
+  return '<article class="imp-item"><div><b>'+esc([p.vaga?.linha||p.l.linhaPlanilha||"",p.id||p.l.tagInformado||"Sem código"].filter(Boolean).join(" · "))+'</b> · '+esc(p.fontes.map(l=>l.origem).join(" / "))+'</div><p>'+esc([p.serial,p.l.denominacaoTecnica].filter(Boolean).join(" · "))+'</p><p>'+esc(problemas || p.final)+'</p>'+
     (referenciasSAP?'<p><b>Dados SAP</b> '+esc(referenciasSAP)+'</p>':'')+
     (p.substituido?'<p>'+esc(p.substituido.id)+' → Em estoque</p>':'')+
     (s.editor===p.l.n ? editorImportacao(p,s) : botaoPrevia("editar",problemas?"Resolver":"Revisar",p.l.n)+
@@ -2930,19 +3043,30 @@ function desenharPreviaImportacao(s) {
       (g.escolha ? '<p>'+esc(g.lista.filter(p=>!p.problemas.length).map(p=>p.id+" — "+(p.manter ? estadosMotor[p.m?.tipo] : estadosMotor[p.alvo])).join(" · "))+'</p>' : '<p>Pendente até escolher.</p>')+'</article>';
   }).join("");
   const linhas=(lista)=>lista.map(p=>cartaoLinhaImportada(p,s)).join("");
-  const secao=(chave,titulo,lista)=>lista.length ? '<details data-secao="'+chave+'" '+(s.abertas?.has(chave) || lista.some(p=>p.l.n===s.editor)?'open':'')+'><summary>'+titulo+' ('+lista.length+')</summary>'+linhas(lista)+'</details>':"";
+  const diferidas=new Map();
+  function secao(chave,titulo,lista){
+    if(!lista.length)return "";
+    const aberta=s.abertas?.has(chave)||lista.some(p=>p.l.n===s.editor);
+    if(!aberta)diferidas.set(chave,lista);
+    return '<details data-secao="'+chave+'" '+(aberta?'open':'')+'><summary>'+titulo+' ('+lista.length+')</summary>'+(aberta?linhas(lista):'')+'</details>';
+  }
   const pendencias=vista.pendentes.filter(p=>p.problemas.length || p.l.n===s.editor);
-  const apenasGrupo=vista.pendentes.filter(p=>!pendencias.includes(p));
+  const pendentesSet=new Set(pendencias),apenasGrupo=vista.pendentes.filter(p=>!pendentesSet.has(p));
   const offset=conteudo.scrollTop;
   conteudo.innerHTML='<datalist id="tags-importacao">'+(s.editor!==undefined ? s.base.vagas.map(v=>'<option value="'+esc(v.id)+'">'+esc([v.tag,v.area,v.descricao].filter(Boolean).join(" · "))+'</option>').join(""):"")+'</datalist>'+
     (feitos && vista.pendentes.length ? '<p>Você pode resolver as pendências aqui ou baixá-las antes de fechar.</p>' : "")+
     grupos+linhas(pendencias)+secao("candidatos","Linhas aguardando escolha do TAG",apenasGrupo)+secao("prontos","Prontos para gravar",vista.prontos)+secao("iguais","Sem alteração",vista.iguais)+
     (ignoradas.length?'<details data-secao="ignoradas" '+(s.abertas?.has("ignoradas")?'open':'')+'><summary>Ignoradas ('+ignoradas.length+')</summary>'+ignoradas.map(l=>'<p>'+esc(l.origem+" · "+l.id)+" "+botaoPrevia("restaurar","Incluir novamente",l.n)+'</p>').join("")+'</details>':"");
+  for(const bloco of conteudo.querySelectorAll('details[data-secao]')){
+    const lista=diferidas.get(bloco.dataset.secao);
+    if(lista)bloco.addEventListener('toggle',()=>bloco.insertAdjacentHTML('beforeend',linhas(lista)),{once:true});
+  }
   conteudo.scrollTop=offset;
-  document.getElementById("preview-excel-status").textContent=s.nome+" · "+vista.prontos.length+" prontos · "+vista.pendentes.length+" pendentes · "+ignoradas.length+" ignorados · "+vista.iguais.length+" sem alteração"+(feitos?" · "+feitos+" linhas já gravadas":"");
+  el("preview-excel-status").innerHTML=esc(s.nome)+" · "+esc(linhaAtiva)+'<div class="resumo">'+[vista.prontos.length+" prontos",vista.pendentes.length+" pendentes",vista.iguais.length+" sem alteração",ignoradas.length+" ignorados",feitos+" gravados"].map(t=>'<b>'+t+'</b>').join("")+'</div>';
   const salvar=document.getElementById("preview-excel-save");
   salvar.textContent="Gravar resolvidos ("+vista.prontos.length+")";
-  salvar.disabled=s.gravando || !vista.prontos.length;
+  salvar.disabled=s.gravando||!vista.prontos.length;
+  
   document.getElementById("preview-excel-conflitos").hidden=!vista.pendentes.length;
   document.getElementById("preview-excel-cancel").textContent=feitos?"Fechar prévia":"Descartar prévia";
   s.conflitos=vista.pendentes.map(p=>({entrada:p.l,atuais:p.relacionados,motivo:p.problemas.join(" ") || "Escolher o ocupante do TAG "+p.tag}));
@@ -2975,13 +3099,13 @@ document.getElementById("preview-excel-content").addEventListener("click",e=>{
       const valor=k=>campos[k]?.value.trim() || "";
       let tagId=valor("tag");
       if (tagId && !s.base.vagasId.has(tagId)) {
-        const opcoes=s.base.porTag.get(tagId.toUpperCase()) || [];
+        const opcoes=s.base.porTag.get(chaveTag(tagId)) || [];
         if (opcoes.length!==1) return toast("Escolha um TAG cadastrado na lista.","erro");
         tagId=opcoes[0].id;
       }
       for (const f of p.fontes) {
         if (!f.apenasTag) { f.id=chaveCodigoMotor(valor("id")); f.serial=valor("serial"); f.denominacaoTecnica=valor("tecnica"); }
-        f.local=valor("local"); f.tagId=tagId; f.comentario=!!campos.comentario?.checked;
+        if(campos.linha)f.linhaPlanilha=valor("linha");f.local=valor("local"); f.tagId=tagId; f.comentario=!!campos.comentario?.checked;
         if (campos.endereco) f.enderecoInformado=valor("endereco");
         if (campos.historico) f.historicoInformado=valor("historico");
         f.motorConfirmado=!!campos.motorConfirmado?.checked;
@@ -3000,12 +3124,12 @@ function baixarConflitosSap(link) {
   const atual = [["Referência do conflito", "Identificação técnica", "Equipamento", "Descrição do objeto técnico",
     "Situação atual", "TAG atual", "Endereço de estoque", "Observação", "Motivo"]];
   const importar = [["Equipamento", "Nº de identificação técnica", "Descrição do objeto técnico", "Campo de ordenação",
-    "Referência do conflito", "Motivo", "TAG indicado", "Modelo original","Endereço de estoque","Histórico de vagas relacionadas"]];
+    "Referência do conflito", "Motivo", "TAG indicado", "Modelo original","Endereço de estoque","Histórico de vagas relacionadas","Linha"]];
   conflitos.forEach(({entrada, atuais, motivo}, indice) => {
     const referencia = String(indice + 1) + " · " + entrada.origem;
     const tagEscolhido=loteExcelPendente.base.vagasId.get(entrada.tagId);
     importar.push([entrada.serial,entrada.id,entrada.denominacaoTecnica,entrada.local,referencia,motivo,
-      tagEscolhido?.tag || entrada.tagInformado || "",entrada.legado ? "Por abas" : "SAP",entrada.enderecoInformado || "",entrada.historicoInformado || ""]);
+      tagEscolhido?.tag || entrada.tagInformado || "",entrada.legado ? "Por abas" : "SAP",entrada.enderecoInformado || "",entrada.historicoInformado || "",tagEscolhido?.linha||entrada.linhaPlanilha||""]);
     if (!atuais.length) atual.push([referencia, "", "", "", "Sem cadastro correspondente", "", "", "", motivo]);
     for (const cadastro of atuais) {
       atual.push([referencia, cadastro.id, cadastro.serial || "", cadastro.denominacaoTecnica || "",
@@ -3033,23 +3157,25 @@ function baixarConflitosSap(link) {
 }
 
 async function gravarLinhaImportada(p) {
+  if(!escritaPermitida())throw Error('Gravação indisponível.');
   const {l,m,vaga,tag,id}=p;
   const motoresRef=db.collection("motores"), vagasRef=db.collection("equipamentos");
   const refMotor=l.apenasTag ? null : motoresRef.doc(id);
-  await db.runTransaction(async tx=>{
+  await transacao(async tx=>{
     if (!isMaster()) throw Error("Acesso negado.");
     const doc=refMotor ? await tx.get(refMotor) : null;
     const atual=doc?.data() || {};
-    if (doc && (doc.exists!==!!m || estadoSap(atual)!==estadoSap(m || {}))) throw Error("O motor mudou desde a prévia.");
+    checarMotor(doc?.data());if (doc && (doc.exists!==!!m || estadoSap(atual)!==estadoSap(m || {}))) throw Error("O motor mudou desde a prévia.");
+    if(m&&m.linha!=='COMUM'&&!mestre(m.linha))throw Error('Sem permissão na origem.');
     if (p.dados.serial) {
       const seriais=await motoresRef.where("serial","==",p.serial).get({source:"server"});
       if (seriais.docs.some(d=>d.id!==id)) throw Error("O serializado já está associado a outro motor.");
     }
     const vinculo=vaga ? vagasRef.doc(vaga.id) : null;
     const tagDoc=vinculo ? await tx.get(vinculo) : null;
-    if (tagDoc && (!tagDoc.exists || (tagDoc.data().tag || tagDoc.id)!==tag)) throw Error("O TAG mudou desde a prévia.");
+    if (tagDoc && (!tagDoc.exists || !mestre(tagDoc.data().linha) || tagDoc.data().linha!==vaga.linha || (tagDoc.data().tag || tagDoc.id)!==tag)) throw Error("O TAG mudou desde a prévia.");
     const extras=await Promise.all(p.vinculosExtras.map(v=>tx.get(vagasRef.doc(v.id))));
-    if (extras.some((d,i)=>!d.exists || (d.data().tag || d.id)!==(p.vinculosExtras[i].tag || p.vinculosExtras[i].id))) throw Error("Um TAG do histórico foi alterado.");
+    if (extras.some((d,i)=>!d.exists || !mestre(d.data().linha) || (d.data().tag || d.id)!==(p.vinculosExtras[i].tag || p.vinculosExtras[i].id))) throw Error("Um TAG do histórico foi alterado.");
     if (l.apenasTag) {
       if (p.descrever && !tagDoc.data().descricao) tx.update(vinculo,{descricao:l.descricaoTag});
       return;
@@ -3079,6 +3205,7 @@ async function gravarLinhaImportada(p) {
     if (p.mover && origem && origem!==p.instalado) {
       const origemRef=p.origemTagId || origem;
       anteriorTag=await tx.get(vagasRef.doc(origemRef));
+      if(!anteriorTag.exists||anteriorTag.data().linha!==atual.linha||!mestre(atual.linha))throw Error("A linha de origem mudou.");
     }
     const dataRegistro=new Date().toISOString();
     const dia=p.fecharReparo || l.conduta==="transferir" ? l.dia : diaLocal(dataRegistro);
@@ -3088,22 +3215,21 @@ async function gravarLinhaImportada(p) {
       if (temMovimentoPosterior(atual,vagas,anteriorDoc?[anteriorDoc.data()]:[],dia) ||
           (aberto && rep.dataEnvio && dia<diaLocal(rep.dataEnvio))) throw Error("Existe movimentação posterior à data escolhida.");
     }
-    const evento={data,registradoEm:dataRegistro,operador:getOperador()};
+    const evento={linha:linhaTag(origem)||linhaTag(tag)||"COMUM",data,registradoEm:dataRegistro,operador:getOperador()};
     const dados={...p.dados};
+    if(!doc.exists&&!p.mover)Object.assign(dados,movimentacao(null,"reserva","",data));
     if (!doc.exists) Object.assign(dados,{id,serial:p.serial || "",denominacaoTecnica:l.denominacaoTecnica || ""});
-    const union=(...valores)=>firebase.firestore.FieldValue.arrayUnion(...valores);
+    const union=(...valores)=>camposArray.arrayUnion(...valores);
     for (const d of extras) tx.update(d.ref,{historico:union(id)});
     if (p.mover) {
-      if (origem && origem!==p.instalado) dados.dataSaidaVaga=data;
-      if (p.tipo==="atual" && (atual.tipo!=="atual" || origem!==p.instalado)) dados.dataInstalacao=data;
-      if (atual.tipo==="reserva" && p.tipo==="atual") dados.dataSaidaEstoque=data;
-      if (atual.tipo!=="reserva" && p.tipo==="reserva") dados.dataEntradaEstoque=data;
+      Object.assign(dados,movimentacao(doc.data(),p.tipo,p.instalado,data));
       const dest=p.instalado || p.endereco || p.observacao || "Estoque sem localização";
       dados.historicoMovimentacoes=union({...evento,status:p.tipo,tagOrigem:origem,tagDestino:p.instalado,
         descricao:"Importação de planilha: "+(origem || atual.localEstoque || estadosMotor[atual.tipo] || "Novo cadastro")+" → "+dest+"."});
     }
     if (anteriorDoc) {
-      tx.update(anteriorDoc.ref,{tipo:"reserva",tagVinculado:"",localEstoque:"",observacaoEstoque:"",dataSaidaVaga:data,dataEntradaEstoque:data,
+      if(anteriorDoc.data().linha!==vaga.linha)throw Error("Confira a linha do ocupante.");
+      tx.update(anteriorDoc.ref,{...movimentacao(anteriorDoc.data(),"reserva","",data),tagVinculado:"",localEstoque:"",observacaoEstoque:"",dataSaidaVaga:data,dataEntradaEstoque:data,
         historicoMovimentacoes:union({...evento,status:"reserva",tagOrigem:tag,tagDestino:"",
           descricao:"Retirado do TAG "+tag+" e enviado ao estoque na substituição por "+id+"."})});
     }
@@ -3121,6 +3247,7 @@ async function gravarLinhaImportada(p) {
   });
 }
 async function gravarPreviaImportacao(s) {
+  if(!escritaPermitida())return;
   if (!isMaster() || s.gravando || !s.previa.prontos.length) return;
   const itens=[...s.previa.prontos].sort((a,b)=>Number(a.mover && a.tipo==="atual")-Number(b.mover && b.tipo==="atual"));
   const modal=document.getElementById("preview-excel-modal"), progresso=document.getElementById("progress-modal");
@@ -3133,7 +3260,7 @@ async function gravarPreviaImportacao(s) {
       document.getElementById("progress-text").textContent="Gravando "+(n+1)+" de "+itens.length;
       document.getElementById("progress-bar-fill").style.width=(100*n/itens.length)+"%";
       try {
-        await gravarLinhaImportada(p);
+        await gravarLinhaImportada(p);cacheReparos.delete(p.id);
         p.fontes.forEach(l=>l.gravada=true); feitos++;
       } catch (e) {
         p.fontes.forEach(l=>l.erro=e.message || "Falha ao gravar. Revise e tente novamente.");
@@ -3145,7 +3272,7 @@ async function gravarPreviaImportacao(s) {
         for (const p of g.lista) if (!p.l.gravada && p.alvo==="reserva" && !p.manter)
           p.fontes.forEach(l=>l.reservaNoTag=g.lista[0].vaga.id);
       }
-      try { s.base=await consultarBaseImportacao(); }
+      try { s.base=await consultarBaseImportacao(s.linhas); }
       catch { for (const l of s.linhas) if (!l.gravada && !l.ignorada) l.erro="Confira a conexão e reabra a planilha para atualizar os cadastros."; }
       modal.style.display="flex";
     } else loteExcelPendente=null;
@@ -3193,8 +3320,8 @@ async function importarPlanilhaCompleta(input) {
       const workbook = XLSX.read(data, { type: "array" });
       const linhas=lerLinhasSap(workbook) ?? lerModeloPorAbas(workbook);
       if (!linhas.length) throw Error("A planilha está sem registros.");
-      status.textContent=linhas.length+" linhas lidas. Consultando motores, TAGs e reparos…";
-      const base=await comPrazoImportacao(consultarBaseImportacao(),"O servidor demorou para responder. Verifique a conexão e tente novamente.");
+      status.textContent=linhas.length+" linhas lidas. Conferindo motores, TAGs e reparos…";
+      const base=await comPrazoImportacao(consultarBaseImportacao(linhas),"O servidor demorou para responder. Verifique a conexão e tente novamente.");
       loteExcelPendente=novaPreviaImportacao(linhas,base,file.name);
       desenharPreviaImportacao(loteExcelPendente);
     } catch (err) {
@@ -3213,31 +3340,33 @@ function cancelarImportacaoExcel() {
 }
 
 async function confirmarImportacaoExcel() {
+  if(!escritaPermitida())return;
   if (loteExcelPendente?.previa) await gravarPreviaImportacao(loteExcelPendente);
 }
 
-function reconhecerSubarea(sheetName) {
-  const clean = String(sheetName).toLowerCase().replace(/[^a-záéíóúãõç]/g, "");
-  for (const macro in hierarquiaAreas) {
-    for (const sub of hierarquiaAreas[macro]) {
-      const s = sub.toLowerCase().replace(/[^a-záéíóúãõç]/g, "");
-      if (s === clean || s.startsWith(clean) || clean.startsWith(s)) return sub;
-    }
-  }
-  return String(sheetName).trim() || "Formadora";
-}
 
-function normalizarMotorId(v) {
-  const fmt = String(v).toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if ((fmt.startsWith("FR") || fmt.startsWith("FA")) && fmt.length > 2) {
-    const l = fmt.slice(0,2);
-    const n = fmt.slice(2).replace(/[^0-9]/g,"").slice(0,4);
-    return n ? l + n.padStart(4,"0") : fmt;
-  }
-  return String(v).toUpperCase();
-}
+
+
 
 async function executarLote(eqs, mts) {
+  if(!escritaPermitida())return;
+  if(!mestreTotal())throw Error('Acesso negado.');
+  const tags=new Map(equipamentos.map(e=>[e.tag,e.linha])),ocupados=new Set(),ids=new Set(),novas=new Set();
+  for(const e of eqs){
+   if(!/^AG-[A-Z0-9_-]+$/.test(e.tag)||novas.has(e.tag)||!pode(e.linha)||tags.has(e.tag)&&tags.get(e.tag)!==e.linha)throw Error('TAG inválido ou duplicado.');
+   novas.add(e.tag);tags.set(e.tag,e.linha);
+  }
+  const todos=new Map(motores.map(m=>[m.id,m]));
+  for(const m of mts){
+   if(typeof m.id!=='string'||!m.id||m.id.includes('/')||ids.has(m.id))throw Error('Código inválido ou repetido.');
+   ids.add(m.id);todos.set(m.id,m);
+  }
+  for(const m of todos.values()){
+   if(m.tipo==='atual'){
+    if(!pode(m.linha)||tags.get(m.tagVinculado)!==m.linha||ocupados.has(m.tagVinculado))throw Error('Linha ou ocupação inválida em '+m.id);
+    ocupados.add(m.tagVinculado);
+   }else if(m.tagVinculado||!(m.tipo==='naoClassificado'?pode(m.linha):['reserva','manutencao'].includes(m.tipo)&&m.linha==='COMUM'))throw Error('Situação inválida em '+m.id);
+  }
   const total = eqs.length + mts.length;
   if (!total) return toast("Nenhuma alteração nova para enviar.");
   document.getElementById("progress-modal").style.display = "flex";
@@ -3247,18 +3376,28 @@ async function executarLote(eqs, mts) {
     document.getElementById("progress-bar-fill").style.width = pct + "%";
     document.getElementById("progress-text").innerText = `${done} de ${total} itens (${pct}%)`;
   };
-  for (const eq of eqs) { await db.collection("equipamentos").doc(eq.tag).set(eq); done++; updateProgress(); }
-  for (const mt of mts) { await db.collection("motores").doc(mt.id).set(mt); done++; updateProgress(); }
+  const registros=[...eqs.map(e=>[db.collection('equipamentos').doc(e.tag),e]),...mts.map(m=>[db.collection('motores').doc(m.id),m])];
+  for(let i=0;i<registros.length;){
+    let bytes=0;const lote=[];
+    while(i<registros.length&&lote.length<100&&bytes<4000000){
+      const item=registros[i++];bytes+=new Blob([JSON.stringify(item[1])]).size;lote.push(item);
+    }
+    await transacao(async tx=>{
+      if(!mestreTotal())throw Error('Acesso negado.');
+      for(const [ref,d] of lote)tx.set(ref,d);
+    });
+    done+=lote.length;updateProgress();
+  }
   setTimeout(() => {
     document.getElementById("progress-modal").style.display = "none";
-    toast(`Lote finalizado com segurança!`, "sucesso");
+    toast(`Restauração concluída.`, "sucesso");
     fecharForms();
   }, 500);
 }
 
 function baixarBackup() {
-  if (!isMaster()) return toast("Acesso negado.", "erro");
-  const obj = { eqp: equipamentos, mtr: motores, usr: usuarios };
+  if (!mestreTotal()) return toast("Acesso negado.", "erro");
+  if(!situacao())return toast('Aguarde a sincronização.','erro');const obj={eqp:equipamentos,mtr:motores};
   const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -3267,20 +3406,23 @@ function baixarBackup() {
 }
 
 function importarBackup(input) {
-  if (!isMaster()) return toast("Acesso negado.", "erro");
+  if(!escritaPermitida())return;
+  if (!mestreTotal()) return toast("Acesso negado.", "erro");
   const file = input.files[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = async e => {
     try {
       const bd = JSON.parse(e.target.result);
-      if (!bd.eqp || !bd.mtr) return alert("Backup inválido.");
-      if (!confirm("Forçar sincronização deste backup para a nuvem Firestore?")) return;
+      if(Array.isArray(bd.eqp))bd.eqp=bd.eqp.map(e=>comLinha('equipamentos',e,e.id));
+      if(Array.isArray(bd.mtr))bd.mtr=bd.mtr.map(m=>comLinha('motores',m,m.id));
+      if (!Array.isArray(bd.eqp)||!Array.isArray(bd.mtr)||bd.eqp.some(e=>!e.tag||!pode(e.linha))||bd.mtr.some(m=>!m.id||!['FA1','FA2','COMUM'].includes(m.linha))) return alert("Backup inválido.");
+      if (!confirm("Restaurar registros do backup? Registros de mesmo código serão substituídos em lotes. Pause outros cadastros. Se houver falha, lotes concluídos permanecem.")) return;
       await executarLote(bd.eqp, bd.mtr);
       input.value = "";
     } catch (err) {
       console.error(err);
-      alert("Erro no JSON.");
+      el("progress-modal").style.display="none";alert(err.message);
     }
   };
   reader.readAsText(file);
@@ -3291,7 +3433,7 @@ function abrirModalCompartilhar() {
   const canvas = document.getElementById('share-qr-canvas');
   new QRious({
     element: canvas,
-    value: 'https://mnt-dexco.github.io/Controle-ativos/',
+    value: location.href.split('#')[0],
     size: 220,
     background: 'white',
     foreground: 'black'
@@ -3303,7 +3445,7 @@ function fecharModalCompartilhar() {
 }
 
 function copiarLinkApp() {
-  const linkOficial = 'https://mnt-dexco.github.io/Controle-ativos/';
+  const linkOficial = location.href.split('#')[0];
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(linkOficial).then(() => {
       toast('Link copiado para a área de transferência!', 'sucesso');

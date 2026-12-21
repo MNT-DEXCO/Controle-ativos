@@ -3,7 +3,7 @@
   "name": "Dexco Gestão de Ativos",
   "short_name": "Ativos Dexco",
   "description": "Sistema de Gestão e Movimentação de Ativos",
-  "start_url": "./index.html?pwa=v5",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#000000",

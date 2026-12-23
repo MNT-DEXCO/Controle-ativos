@@ -570,6 +570,7 @@ body.sem-acesso{overflow:hidden}
   <details id="servicos">
     <summary>⚙　Serviços</summary>
     <button id="side-areas" class="side-btn" style="display:none" onclick="abrirAreas()"><span>Gerenciar áreas</span><span>›</span></button>
+    <button id="side-vagas" class="side-btn" style="display:none"><span>Importar TAGs e motores</span><span>›</span></button>
     <button id="side-importar-excel" class="side-btn" onclick="document.getElementById('input-excel-completo').click(); fecharSidebar()" style="display:none;"><span>📋 Importar Excel</span><span>›</span></button>
 <button id="side-exportar-excel" class="side-btn" onclick="abrirModalExportacao('excel'); fecharSidebar()"><span>📊 Exportar Excel</span><span>›</span></button>
 <button id="side-exportar-pdf" class="side-btn" onclick="abrirModalExportacao('pdf'); fecharSidebar()"><span>📄 Exportar PDF</span><span>›</span></button>
@@ -1200,6 +1201,7 @@ function confereIAM(id,u){
 }
 function expulsao(u){return String(u.sessaoAtiva||'').startsWith('EXPULSO_IAM_')?u.sessaoAtiva:''}
 function pararSessao(){
+ el('iv-dialog')?.close();
  cicloIAM++;geracao++;iamOnline=false;
  modelosAr.clear();prontoAr.clear();el('editor-ar').close();el('copia-manual').close();el('cop-texto').value='';iamPendente=false;
  pararIAM?.();pararIAM=null;escutas.forEach(f=>f());escutas=[];
@@ -1673,7 +1675,7 @@ function aplicarPermissoes() {
   document.getElementById("side-revisao").hidden = !priv;
   if (!priv && isPageActive("page-revisao")) { document.getElementById("rev-confirmacao").close(); fecharForms(); }
   show("btn-novo-tag", priv, "block"); 
-  show("side-importar-excel", master);show("side-areas", master);
+  show("side-importar-excel", master);show("side-areas", master);show("side-vagas",master && mestre(linhaAtiva));
   show("side-baixar-json", mestreTotal());
   show("side-restaurar-json", mestreTotal());
   
@@ -3941,6 +3943,177 @@ function copiarLinkApp() {
     }
   }
 }
+</script>
+<style>
+#iv-dialog{margin:auto;width:min(680px,96vw);height:min(90dvh,860px);padding:16px;border:0;border-radius:18px;background:#f5f6f8;color:#17212b;font:14px/1.45 system-ui;overflow:hidden}
+#iv-dialog[open],#iv-controls{display:flex;flex-direction:column;gap:9px;min-height:0}
+#iv-dialog::backdrop{background:#10182899}
+#iv-dialog header,#iv-dialog footer,#iv-dialog nav{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;position:static;background:none;color:inherit;padding:0;height:auto}
+#iv-dialog button,#iv-dialog select,#iv-query{border:1px solid #ccd3dc;background:white;color:#152536;font:inherit;padding:9px;border-radius:10px;min-height:40px;max-width:100%;width:auto}
+#iv-dialog button{cursor:pointer;font-weight:650}#iv-dialog button:disabled{opacity:.5}
+#iv-dialog #iv-save{background:#151b24;color:white}
+#iv-controls,#iv-rows,#iv-query{flex:1;min-width:0}#iv-rows{overflow:auto;overflow-wrap:anywhere}
+#iv-rows article{padding:12px;margin-bottom:7px;background:white;border:1px solid #dae0e7;border-radius:12px}
+#iv-rows label{display:inline-block;margin:8px;font-size:14px}#iv-rows input{width:17px;height:17px;vertical-align:middle}
+#iv-dialog #iv-rows select{width:100%;margin-top:7px}#iv-note{color:#784207}
+</style>
+<input type="file" accept=".xlsx,.xls" id="iv-file" hidden>
+<dialog id="iv-dialog" aria-label="Importar TAGs e motores">
+<header><strong>Importar TAGs e motores</strong><button id="iv-close">Fechar</button></header>
+<strong id="iv-summary"></strong><div id="iv-note" role="status"></div>
+<div id="iv-controls">
+<nav><input id="iv-query" type="search" placeholder="TAG, FR, serializado ou área" aria-label="Pesquisar"><select id="iv-filter" aria-label="Situação"><option value="all">Todas</option><option value="pending">Conferir</option><option value="ready">Prontas</option></select></nav>
+<div id="iv-rows"></div>
+<footer><button id="iv-back" aria-label="Anterior">‹</button><span id="iv-number"></span><button id="iv-next" aria-label="Próxima">›</button><button id="iv-save">Gravar prontas</button></footer>
+</div></dialog>
+
+<script>
+function importarVagasIH08(){
+ const $=el, dlg=$('iv-dialog'), pick=$('iv-file');
+ let s=null;
+ const norm=x=>chaveAr(String(x||'')).replace(/[^a-z0-9]/g,'');
+ const aliases={patio:'Pátio Geral',plantadeenergia2:'Planta de Energia',plantadeenergiaicavi:'Planta de Energia',lixadeiramdf2:'Lixadeira',prensamdf2:'Prensa',formacao:'Linha de Formação',resfriamentoempilhamento:'SHS',serracuttosize:'Serra',desfibracao:'Desfibrador',lavagemdecavacos:'Lavador',cozinhadecola:'Encolagem',serras:'Serra'};
+ function validar(x){
+  if(!currentUser||!mestre(linhaAtiva)||!situacao()||!prontoAr.has(linhaAtiva))throw Error('Aguarde a sincronização e confira o acesso Master.');
+  if(x&&(x!==s||x.user!==currentUser||x.line!==linhaAtiva||x.version!==modeloAr(linhaAtiva).versao))throw Error('Sessão, áreas ou linha alteradas. Reabra a planilha.');
+ }
+ function parse(book,x){
+  const sheet=book.Sheets.IH08||book.Sheets[book.SheetNames[0]];
+  if(!sheet)throw Error('Planilha vazia.');
+  const table=XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',raw:false,blankrows:false});
+  const hdr=(table.shift()||[]).map(norm);
+  const fields=['tag','linha','area','localdeinstalacao','frfa','serializadosap','informacaotecnica','situacao','localsap','registrossap'];
+  const full=fields.slice(4).some(k=>hdr.includes(k));
+  const expected=full?fields:['tag'];
+  if(expected.some(k=>hdr.filter(v=>v===k).length!==1)||(!full&&hdr.some(k=>k&&!fields.slice(0,4).includes(k))))throw Error('Use o retorno Motores_TAGs, a planilha de localização IH08 ou uma coluna TAG.');
+  const rows=[];
+  for(const r of table){
+   const [a,l,area,local,id,serial,desc,status,sap,count]=fields.map(k=>String(r[hdr.indexOf(k)]??'').trim());
+   if(!r.some(v=>String(v).trim()))continue;
+   const tag=chaveTag(a),key=norm(area),dest=x.subs.find(v=>norm(v.sub)===key)||x.subs.find(v=>norm(v.sub)===norm(aliases[key]));
+   rows.push({n:rows.length,tag,l:l.toUpperCase(),area,local,id:chaveCodigoMotor(id),serial,desc,status,sap,count,full,sub:dest?.sub||'',skip:false});
+  }
+  if(!rows.length)throw Error('Não há TAGs nesta planilha.');
+  for(const k of ['tag','id','serial']){
+   const seen=new Map();
+   for(const r of rows)if(r[k]){
+    if(seen.has(r[k]))r.dup=seen.get(r[k]).dup=true;
+    seen.set(r[k],r);
+   }
+  }
+  return rows;
+ }
+ function check(x){
+  const ids=new Set(),serials=new Set(),tags=new Set(),used=new Set();
+  for(const e of bases.equipamentos.values()){tags.add(chaveTag(e.tag||e.id));tags.add(chaveTag(e.id))}
+  for(const m of bases.motores.values()){
+   ids.add(chaveCodigoMotor(m.id));serials.add(String(m.serial||m.id).trim());
+   if(m.tagVinculado)used.add(chaveTag(m.tagVinculado));
+  }
+  for(const r of x.rows){
+   const loc=r.local.match(/(?:^|-)(?:MDF|FA)([12])(?:-|$)/i);
+   r.empty=!r.full||r.status==='Sem retorno'||r.status==='Vaga vazia';
+   r.reason=r.done?'Gravado':r.skip?'Ignorado':r.dup?'TAG, FR/FA ou serializado repetido':
+    !/^AG-[A-Z0-9_-]{1,100}$/.test(r.tag)?'TAG inválida':
+    (r.l&&r.l!==x.line)||(loc&&'FA'+loc[1]!==x.line)||(!r.l&&!loc&&r.full)?'Confira a linha':
+    tags.has(r.tag)||used.has(r.tag)?'TAG existente ou ocupada':
+    r.full&&r.empty&&(r.id||r.serial||r.count!=='0')?'Confira o retorno SAP':
+    r.full&&!r.empty&&r.status!=='Instalado'?(r.status||'Situação ausente'):
+    !r.empty&&(!codigoFR(r.id)||!/^\d+$/.test(r.serial)||r.count!=='1'||!r.local||r.sap.toUpperCase()!==r.local.toUpperCase())?'Identificação ou local divergente':
+    !r.empty&&permitidas().length!==2?'É preciso consultar as duas linhas':
+    !r.empty&&(ids.has(r.id)||serials.has(r.serial))?'Motor ou serializado existente':
+    !r.sub?'Escolha a área':r.full&&r.empty&&!r.confirmed?'Confirme a vaga vazia':'';
+  }
+ }
+ const pageSize=25;
+ function draw(){
+  const x=s;if(!x)return;
+  check(x);
+  const todo=x.rows.filter(r=>!r.reason),saved=x.rows.filter(r=>r.done).length;
+  const pending=x.rows.filter(r=>r.reason&&!r.skip&&!r.done).length;
+  $('iv-summary').textContent=x.line+' · '+x.rows.length+' TAGs · '+todo.length+' prontas ('+todo.filter(r=>!r.empty).length+' com motor) · '+pending+' para conferir · '+saved+' gravadas';
+  const filter=$('iv-filter').value,q=norm($('iv-query').value);
+  const list=x.rows.filter(r=>(filter==='all'||(filter==='ready'?!r.reason:r.reason&&!r.skip&&!r.done))&&norm([r.tag,r.area,r.local,r.id,r.serial,r.status].join(' ')).includes(q));
+  const pages=Math.max(1,Math.ceil(list.length/pageSize));
+  x.page=Math.min(x.page,pages-1);
+  $('iv-number').textContent=(x.page+1)+' / '+pages;
+  $('iv-back').disabled=!x.page;$('iv-next').disabled=x.page+1>=pages;
+  $('iv-save').disabled=!todo.length||x.busy;
+  $('iv-save').textContent='Gravar prontas ('+todo.length+')';
+  $('iv-rows').innerHTML=list.slice(x.page*pageSize,(x.page+1)*pageSize).map(r=>`<article data-i="${r.n}">
+  <strong>${esc(r.tag)}</strong> · <b style="color:${r.reason&&!r.done?'#92400e':'#066445'}">${esc(r.reason||(r.empty?'Só a vaga':'Vaga + motor'))}</b>
+  <div>${esc([r.l,r.area,r.local].filter(Boolean).join(' · '))}</div>
+  <div>${esc([r.id,r.serial,r.desc,r.status].filter(Boolean).join(' · '))}</div>
+  ${r.done?'':`<select aria-label="Área de ${esc(r.tag)}" data-k="sub"><option value="">Escolha a área</option>${x.subs.map(v=>'<option value="'+esc(v.sub)+'" '+(r.sub===v.sub?'selected':'')+'>'+esc(v.macro+' / '+v.sub)+'</option>').join('')}</select>
+  <label><input type="checkbox" data-k="skip" ${r.skip?'checked':''}> Ignorar</label>
+  ${r.full&&r.empty&&!r.id&&!r.serial&&r.count==='0'?'<label><input type="checkbox" data-k="confirmed" '+(r.confirmed?'checked':'')+'> Confirmei vaga vazia</label>':''}`}</article>`).join('')||'Sem resultados.';
+ }
+ $('side-vagas').onclick=()=>{try{validar();fecharSidebar();pick.value='';pick.click()}catch(e){toast(e.message,'erro')}};
+ pick.onchange=async()=>{
+  const f=pick.files[0];if(!f)return;
+  try{
+   validar();
+   const m=modeloAr(linhaAtiva);
+   const x=s={user:currentUser,line:linhaAtiva,version:m.versao,subs:m.areas.flatMap(a=>a.subs.map(sub=>({sub,macro:a.nome}))),page:0};
+   const bytes=await f.arrayBuffer();validar(x);
+   x.rows=parse(XLSX.read(bytes,{type:'array'}),x);
+   $('iv-query').value='';$('iv-filter').value='all';
+   $('iv-note').textContent=x.rows[0].full?'Dados da aba IH08. Apenas novos cadastros.':'Só vagas, sem motores. Para cadastrar os dois, escolha o retorno Motores_TAGs.';
+   draw();dlg.showModal();
+  }catch(e){toast(e.message,'erro')}
+ };
+ $('iv-rows').onchange=e=>{
+  const k=e.target.dataset.k;if(!s||s.busy||!['sub','skip','confirmed'].includes(k))return;
+  s.rows[e.target.closest('article').dataset.i][k]=k==='sub'?e.target.value:e.target.checked;draw();
+ };
+ let timer;
+ $('iv-query').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(s&&!s.busy){s.page=0;draw()}},200)};
+ $('iv-filter').onchange=()=>{s.page=0;draw()};
+ $('iv-next').onclick=()=>{s.page++;draw()};$('iv-back').onclick=()=>{s.page--;draw()};
+ $('iv-close').onclick=()=>{if(!s?.busy)dlg.close()};
+ dlg.oncancel=e=>{if(s?.busy)e.preventDefault()};
+ dlg.onclose=()=>{if(dlg.open||s&&!s.rows)return;s=null;$('iv-rows').replaceChildren();pick.value='';$('iv-controls').inert=false;$('iv-close').disabled=false};
+ $('iv-save').onclick=async()=>{
+  const x=s;if(!x||x.busy)return;
+  try{
+   validar(x);check(x);
+   const ready=x.rows.filter(r=>!r.reason),mot=ready.filter(r=>!r.empty).length;
+   if(!ready.length)return draw();
+   if(!confirm('Cadastrar em '+x.line+' todas as '+ready.length+' TAGs prontas, incluindo outras páginas e filtros? '+mot+' com motor e '+(ready.length-mot)+' sem motor. Existentes e pendências serão preservados.'))return;
+   x.busy=true;$('iv-controls').inert=true;$('iv-save').disabled=$('iv-close').disabled=true;
+   for(let i=0;i<ready.length;i+=8){
+    validar(x);
+    const batch=ready.slice(i,i+8);
+    $('iv-note').textContent='Gravando '+(i+1)+' a '+(i+batch.length)+' de '+ready.length+'…';
+    await Promise.all(batch.filter(r=>!r.empty).map(r=>conferirSerialGlobal(r.serial,r.id)));
+    await transacao(async tx=>{
+     validar(x);
+     const cfg=(await tx.get(refAr(x.line))).data()||{versao:0,areas:padraoAr(x.line)};
+     if(cfg.versao!==x.version)throw Error('Áreas alteradas. Reabra o arquivo.');
+     const writes=[];
+     for(const r of batch){
+      const g=cfg.areas.find(a=>a.subs.includes(r.sub));
+      if(!g)throw Error('Revise a área de '+r.tag);
+      const eq=db.collection('equipamentos').doc(r.tag);
+      if((await tx.get(eq)).exists)throw Error(r.tag+' já existe. Confira a prévia.');
+      writes.push([eq,{linha:x.line,tag:r.tag,area:r.sub,macroArea:g.nome,descricao:'',fotoEquip:'',historico:r.empty?[]:[r.id],localInstalacaoSAP:r.local}]);
+      if(!r.empty){
+       const motor=db.collection('motores').doc(r.id);
+       if((await tx.get(motor)).exists)throw Error(r.id+' já existe. Confira a prévia.');
+       const now=new Date().toISOString(),operador=String(currentUser.nome||currentUser.id);
+       writes.push([motor,{id:r.id,serial:r.serial,denominacaoTecnica:r.desc,linha:x.line,tipo:'atual',tagVinculado:r.tag,fotoPlaca:'',notas:'',notes:'',localEstoque:'',observacaoEstoque:'',dataInstalacao:'',dataSaidaVaga:'',dataEntradaEstoque:'',dataSaidaEstoque:'',historicoMovimentacoes:[{linha:x.line,data:now,registradoEm:now,operador,tagOrigem:'',tagDestino:r.tag,status:'atual',descricao:'Vínculo confirmado na importação IH08. Data de instalação não informada.'}]}]);
+      }
+     }
+     for(const [ref,d] of writes)tx.set(ref,d);
+    });
+    for(const r of batch)r.done=true;
+   }
+   $('iv-note').textContent='Gravação concluída. Confira as pendências.';
+  }catch(e){$('iv-note').textContent='Importação interrompida. Os lotes já gravados foram mantidos. '+e.message}
+  finally{if(s===x){x.busy=false;$('iv-controls').inert=false;$('iv-close').disabled=false;draw()}}
+ };
+}
+importarVagasIH08();
 </script>
 </body>
 </html>

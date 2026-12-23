@@ -1,8 +1,8 @@
-const CACHE_NAME='dexco-ativos-fa1-fa2-v9';
-const assets=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./icon-maskable-192.png','./icon-maskable-512.png',...['firebase-app-compat','firebase-firestore-compat','html5-qrcode.min','jspdf.umd.min','qrious.min','xlsx.full.min'].map(n=>'./lib/'+n+'.js')];
+const CACHE_NAME='dexco-ativos-fa1-fa2-v13';
+const assets=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./icon-maskable-192.png','./icon-maskable-512.png',...['firebase-app-compat','firebase-auth-compat','firebase-firestore-compat','html5-qrcode.min','jspdf.umd.min','qrious.min','xlsx.full.min'].map(n=>'./lib/'+n+'.js')];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(assets))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(names=>Promise.all(names.filter(k=>(k.startsWith('dexco-ativos-fa1-fa2-')||k==='dexco-ativos-v6')&&k!==CACHE_NAME).map(k=>caches.delete(k))))));
-self.addEventListener('message',e=>{if(e.data?.action==='skipWaiting')self.skipWaiting()});
+self.addEventListener('message',e=>{if(e.data?.action==='skipWaiting'||e.data==='skipWaiting')self.skipWaiting()});
 self.addEventListener('fetch',e=>{
  const r=e.request;
  if(r.method!=='GET'||!assets.some(a=>new URL(a,self.registration.scope).pathname===new URL(r.url).pathname)||!r.url.startsWith(self.registration.scope))return;

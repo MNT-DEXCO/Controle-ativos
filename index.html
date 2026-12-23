@@ -17,6 +17,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
   
 <script src="./lib/firebase-app-compat.js"></script>
+<script src="./lib/firebase-auth-compat.js"></script>
 <script src="./lib/firebase-firestore-compat.js"></script>
 <script src="./lib/html5-qrcode.min.js"></script>
 <script src="./lib/jspdf.umd.min.js"></script>
@@ -481,8 +482,29 @@
       main{padding:10px}.tabs{padding-bottom:4px}.subtabs{margin-bottom:10px;padding:7px}
     }
   </style>
-</head>
-<body>
+<style>
+body.sem-acesso> :not(#registro-modal):not(#install-banner):not(#update-toast){visibility:hidden!important}
+body.sem-acesso{overflow:hidden}
+#registro-modal{display:flex;overflow:auto;align-items:safe center;background:#101216;padding:18px}
+#box-login-normal{padding:26px;width:min(100%,380px);border-radius:22px;color:#161a20;background:white;box-shadow:0 20px 70px #0005}
+#box-login-normal .marca-login{font-weight:950;font-size:23px;letter-spacing:2px;margin-bottom:6px}
+#box-login-normal h3{font-size:15px;text-transform:none;letter-spacing:0}
+#box-login-normal label{display:block;text-align:left;font-size:13px;font-weight:650;margin:12px 0 5px}
+#box-login-normal input:not([type=checkbox]){font-size:16px;width:100%;height:48px;border-radius:11px;border:1px solid #ced4df;padding:10px;background:#fff;color:#111;margin:0}
+#box-login-normal label.lembrar{display:flex;gap:8px;align-items:center;font-weight:500;margin:15px 0}
+#lembrar-ativos{width:18px;height:18px;accent-color:#111;margin:0}
+#entrar-ativos{width:100%;min-height:46px;background:#111;color:white}
+#esqueci-ativos{font:inherit;font-weight:650;background:none;color:#265583;border:0;min-height:44px;cursor:pointer;font-size:13px}
+#aviso-acesso:not(:empty){font-size:13px;line-height:1.4;color:#8a3716}
+.sidebar #sync-ativos{display:grid;grid-template-columns:10px 1fr;align-items:center;gap:3px 9px;border:1px solid #35373a;border-radius:12px;padding:11px 12px;background:#17181a;text-align:left}
+#sync-ativos::before{content:'';background:var(--ponto,#facc15);width:9px;height:9px;border-radius:50%}
+#sync-ativos[data-estado="ok"]{--ponto:#4ade80}
+#sync-ativos[data-estado="offline"],#sync-ativos[data-estado="erro"]{--ponto:#fb6464}
+#sync-ativos[data-estado="pendente"]{--ponto:#fb923c}
+#situacao{font-size:13px;color:#fff;font-weight:700}
+#hora-sync{grid-column:2;color:#c2c7d0;font-size:11px;font-variant-numeric:tabular-nums}
+</style></head>
+<body class="sem-acesso">
 
 <aside class="sidebar" id="sidebar">
   <div class="brand">
@@ -498,7 +520,7 @@
     <button class="metric clickable" data-area="Estoque" onclick="selecionarArea('Estoque');fecharSidebar()"><strong id="metric-estoque" style="color:#eab308">0</strong><small>Estoque</small></button>
     <button class="metric clickable" data-area="Manutenção" onclick="selecionarArea('Manutenção');fecharSidebar()"><strong id="metric-manutencao" style="color:#f97316">0</strong><small>Manutenção</small></button>
   </div>
-  <div class="sync"><span id="situacao" role="status"></span><button class="secondary-btn" onclick="atualizarDados()">↻ Atualizar</button></div>
+  <div class="sync" id="sync-ativos" data-estado="carga"><span id="situacao" role="status">Sincronizando</span><small id="hora-sync">Aguardando primeira sincronização</small></div>
   <div class="side-actions">
   <button id="side-feed" class="side-btn" onclick="abrirFeedGlobal(); fecharSidebar()"><span>📡 Feed de operações</span><span>›</span></button>
   <button id="side-compartilhar" class="side-btn" onclick="abrirModalCompartilhar(); fecharSidebar()"><span>🔗 Compartilhar app</span><span>›</span></button>
@@ -809,14 +831,18 @@
 </div>
 
 <div id="registro-modal" class="login-modal">
-  <div class="login-box" id="box-login-normal">
-    <h3>Acesso Técnico</h3>
-    <p>Selecione seu nome e use a senha do IAM.</p>
-    <select id="reg-nome-select" onchange="verificarStatusSenhaUsuario()"></select>
-    <input type="password" id="reg-senha" placeholder="Sua Senha" inputmode="numeric" style="text-align:center;letter-spacing:2px">
-    <input type="password" id="reg-senha-confirm" placeholder="Confirme a Senha" inputmode="numeric" style="text-align:center;letter-spacing:2px;display:none">
-    <button class="save-btn" style="width:100%" onclick="fazerLogin()">Entrar no Sistema</button>
-  </div>
+  <form class="login-box" id="box-login-normal" onsubmit="event.preventDefault();fazerLogin()">
+    <div class="marca-login">DEXCO</div><h3>Gestão de Ativos</h3>
+    <p>Entre com sua conta do IAM</p>
+    <label for="reg-email">E-mail</label>
+    <input type="email" autocomplete="username" id="reg-email" placeholder="Seu e-mail" required>
+    <label for="reg-senha">Senha</label>
+    <input type="password" autocomplete="current-password" id="reg-senha" placeholder="Sua senha" required>
+    <label class="lembrar"><input id="lembrar-ativos" type="checkbox">Manter conectado neste dispositivo</label>
+    <button type="submit" class="save-btn" id="entrar-ativos" disabled>Entrar</button>
+    <button type="button" id="esqueci-ativos" onclick="recuperarSenha()">Esqueci minha senha</button>
+    <div id="aviso-acesso" role="status"></div>
+  </form>
 </div>
 
 <div id="update-toast" class="update-toast">
@@ -835,7 +861,7 @@
     <div style="font-size: 1.8rem;">📱</div>
     <div class="install-banner-info">
         <div class="install-banner-title">Instale a App</div>
-        <div class="install-banner-desc">Acesso imediato e uso offline de alta performance.</div>
+        <div class="install-banner-desc">Abra pelo ícone na tela inicial do seu dispositivo.</div>
     </div>
     <div class="install-banner-actions">
         <button class="btn-dismiss" onclick="dismissInstallBanner()" title="Agora não">✕</button>
@@ -935,10 +961,13 @@ const firebaseConfig = {
   appId: "1:896839797270:web:687bf305e256c9c7728337"
 };
 
-const db=firebase.initializeApp(firebaseConfig,'ativos-fa1-fa2').firestore();
+const appAtivos=firebase.initializeApp(firebaseConfig,'ativos-fa1-fa2');
+const auth=appAtivos.auth();auth.languageCode='pt-BR';
+const db=appAtivos.firestore();
 const camposArray=firebase.firestore.FieldValue;
 function escritaPermitida(){
  if(!pode(linhaAtiva)||!iamOnline){toast('Aguarde a confirmação do acesso pelo IAM.','erro');return false}
+ if(permitidas().length===1&&!currentUser?.normalizado){toast('Gravação indisponível até a conferência das linhas pelo administrador.','erro');return false}
  if(!currentUser||!situacao()||!navigator.onLine){toast('Aguarde a sincronização.','erro');return false}
  return true;
 }
@@ -979,14 +1008,15 @@ function transacaoAtivos(tx){
 async function transacao(acao){
  const usuario=currentUser,linha=linhaAtiva;
  if(!usuario||!pode(linha)||!iamOnline)throw Error('Sessão indisponível.');
- return db.runTransaction(async tx=>{
-   const iam=await tx.get(db.collection('usuarios').doc(usuario.id));
-   if(!iam.exists||!await confereIAM(sessaoIAM,usuario.id,iam.data())||usuario!==currentUser||linha!==linhaAtiva||JSON.stringify(acessos(iam.data()))!==JSON.stringify(perfis))
+ emGravacao++;situacao();
+ try{return await db.runTransaction(async tx=>{
+   const iam=await tx.get(db.collection('iamControle').doc('ativacao').collection('convites').doc(auth.currentUser.email.toLowerCase()));
+   if(!iam.exists||!confereIAM(usuario.id,iam.data())||usuario!==currentUser||linha!==linhaAtiva||JSON.stringify(acessos(iam.data()))!==JSON.stringify(perfis))
      throw Error('Acesso alterado. Entre novamente.');
    const resultado=await acao(transacaoAtivos(tx));
    if(usuario!==currentUser||linhaAtiva!==linha||!iamOnline)throw Error('Sessão ou linha alterada.');
    return resultado;
- });
+ })}finally{emGravacao--;situacao()}
 }
 const linhas=['FA1','FA2'];
 let linhaAtiva='',perfis={},escutas=[],pararIAM,atualizacao=0;
@@ -1027,152 +1057,213 @@ function trocarLinha(l){
  el('global-search').value='';chavesPesquisa.forEach(c=>el('busca-'+c).value='');
  selecionarArea('Linha');atualizarOpcoesPesquisa()
 }
-function situacao(){
- const ok=iamOnline&&estadoRede.size&&[...estadoRede.values()].every(Boolean);
- el('situacao').textContent=(ok?'Atualizado às '+new Date().toLocaleTimeString('pt-BR'):'Aguardando sincronização');
- return !!ok;
+let ultimaSync=null, emGravacao=0, iamPendente=false;
+const pendencias=new Set(), falhas=new Set();
+const statusSync={
+ ok:'Sincronizado', carga:'Sincronizando', offline:'Sem conexão',
+ pendente:'Alterações pendentes', erro:'Falha na sincronização'
+};
+function situacao(confirmacao=false){
+ const conectado=navigator.onLine;
+ const pendente=emGravacao>0||iamPendente||pendencias.size>0;
+ const pronto=conectado&&iamOnline&&estadoRede.size>0&&[...estadoRede.values()].every(Boolean)&&!falhas.size;
+ const estado=!conectado?'offline':falhas.size?'erro':pendente?'pendente':pronto?'ok':'carga';
+ if(confirmacao && estado==='ok')ultimaSync=new Date();
+ const selo=el('sync-ativos');
+ selo.dataset.estado=estado;
+ let texto=statusSync[estado];
+ if(!conectado&&pendente)texto+=' • alterações pendentes';
+ const hora=ultimaSync?'Última sincronização às '+ultimaSync.toLocaleTimeString('pt-BR'):'Aguardando primeira sincronização';
+ if(el('situacao').textContent!==texto)el('situacao').textContent=texto;
+ if(el('hora-sync').textContent!==hora)el('hora-sync').textContent=hora;
+ return Boolean(pronto);
 }
 function configurarSnapshots(){
  const ciclo=++geracao;
- escutas.forEach(f=>f());escutas=[];estadoRede.clear();
+ escutas.forEach(f=>f());escutas=[];estadoRede.clear();pendencias.clear();falhas.clear();
  for(const m of Object.values(bases))m.clear();
  function ouvir(nome,chave,q){
- estadoRede.set(chave,false);
- 
- escutas.push(q.onSnapshot({includeMetadataChanges:true},s=>{
- if(ciclo!==geracao)return;const base=bases[nome];
- for(const {type,doc} of s.docChanges()){
- if(type==='removed'){if(base.get(doc.id)?.__fonte===chave)base.delete(doc.id)}
- else {const d=comLinha(nome,doc.data(),doc.id),linha=d.linha;
- if(!pode(linha)&&linha!=='COMUM'){base.delete(doc.id);continue}
- const x={...d,id:doc.id,linha};
- if(nome==='equipamentos')x.tag=x.tag||doc.id;Object.defineProperty(x,'__fonte',{value:chave});base.set(doc.id,x)}
- }
- estadoRede.set(chave,!s.metadata.fromCache&&!s.metadata.hasPendingWrites);
- situacao();cancelAnimationFrame(atualizacao);atualizacao=requestAnimationFrame(()=>{reindexar();refreshUI()});
- },e=>{if(ciclo!==geracao)return;estadoRede.set(chave,false);situacao();toast('Falha ao sincronizar '+chave,'erro');if(e.code==='permission-denied')fazerLogoutSemConfirmacao()}))
+   estadoRede.set(chave,false);
+   let tentativas=0,timer,parar;const ids=new Set();
+   function assinar(){
+     if(ciclo!==geracao)return;
+     parar=q.onSnapshot({includeMetadataChanges:true},s=>{
+       if(ciclo!==geracao)return;
+       tentativas=0;falhas.delete(chave);
+       const base=bases[nome], alteracoes=s.docChanges();
+       for(const {type,doc} of alteracoes){
+         if(type==='removed'){
+           if(nome==='motores')invalidarReparo(doc.id);
+           ids.delete(doc.id);
+           if(base.get(doc.id)?.__fonte===chave)base.delete(doc.id);
+           continue;
+         }
+         const d=comLinha(nome,doc.data(),doc.id);
+         if(nome==='motores'&&type==='modified')invalidarReparo(doc.id);
+         if(!pode(d.linha)&&d.linha!=='COMUM'){base.delete(doc.id);continue}
+         const item={...d,id:doc.id};
+         Object.defineProperty(item,'__fonte',{value:chave});
+         base.set(doc.id,item);ids.add(doc.id);
+       }
+       if(s.metadata.hasPendingWrites)pendencias.add(chave);else pendencias.delete(chave);
+       const anterior=estadoRede.get(chave);
+       estadoRede.set(chave,!s.metadata.fromCache&&!s.metadata.hasPendingWrites);
+       situacao(!s.metadata.fromCache);
+       if(alteracoes.length||(!anterior&&estadoRede.get(chave))){
+         cancelAnimationFrame(atualizacao);
+         atualizacao=requestAnimationFrame(()=>{if(ciclo===geracao){reindexar();refreshUI()}});
+       }
+     },e=>{
+       if(ciclo!==geracao)return;
+       estadoRede.set(chave,false);falhas.add(chave);situacao();
+       if(['permission-denied','unauthenticated'].includes(e.code))return fazerLogoutSemConfirmacao('Acesso aos dados negado. Confira as permissões no IAM.');
+       if(['aborted','unavailable','deadline-exceeded','internal'].includes(e.code)){
+         // Um listener encerrado reinicia com uma fotografia completa.
+         // Substituir a base evita manter documentos apagados enquanto estava inativo.
+         timer=setTimeout(()=>{if(ciclo===geracao){for(const id of ids)if(bases[nome].get(id)?.__fonte===chave)bases[nome].delete(id);
+           ids.clear();assinar()}},Math.min(60000,2000*2**tentativas++));
+       }
+     });
+   }
+   escutas.push(()=>{clearTimeout(timer);parar?.()});assinar();
  }
  const eq=db.collection('equipamentos'),mt=db.collection('motores');
- // O Firestore não inclui campos ausentes nas consultas por linha.
- if(pode('FA1')){
+ const autorizadas=permitidas();
+ if(autorizadas.length===2){
    ouvir('equipamentos','tags',eq);
    ouvir('motores','inventario',mt);
  }else{
-   ouvir('equipamentos','tags',eq.where('linha','==','FA2'));
-   ouvir('motores','instalados',mt.where('linha','==','FA2'));
-   ouvir('motores','comuns',mt.where('tipo','in',['reserva','manutencao']));
+   const linha=autorizadas[0];
+   ouvir('equipamentos','tags',eq.where('linha','==',linha));
+   ouvir('motores','inventario',mt.where('linha','in',[linha,'COMUM']));
  }
  situacao();
 }
-// Confirmação local do login legado. O IAM permanece a fonte das permissões.
-const marcadorIAM='dexco.ativos.dxapp-ae3e7.login.v1';
-let sessaoIAM=null, cicloIAM=0, encerrandoIAM=false;
-function registroIAM(acao,registro){
- return new Promise((resolve,reject)=>{
-   const abrir=indexedDB.open(marcadorIAM,1);
-   abrir.onupgradeneeded=()=>abrir.result.createObjectStore('local');
-   abrir.onerror=abrir.onblocked=()=>reject(Error('Armazenamento indisponível'));
-   abrir.onsuccess=()=>{
-     const banco=abrir.result;
-     try{
-       const tx=banco.transaction('local',acao==='ler'?'readonly':'readwrite');
-       const loja=tx.objectStore('local');
-       const op=acao==='ler'?loja.get('ativo'):acao==='salvar'?loja.put(registro,'ativo'):loja.delete('ativo');
-       tx.oncomplete=()=>resolve(op.result);
-       tx.onabort=()=>reject(tx.error);
-     }catch(e){reject(e)}finally{banco.close()}
-   };
- });
+window.addEventListener('offline',()=>{if(currentUser)situacao()});
+window.addEventListener('online',()=>{if(currentUser)situacao()});
+let cicloIAM=0,encerrandoIAM=false;
+function mensagemLogin(msg){el('aviso-acesso').textContent=msg}
+function liberarFormulario(){
+ el('entrar-ativos').disabled=false;el('lembrar-ativos').disabled=false;
 }
-function dadosIAM(id,u){
- return new TextEncoder().encode(JSON.stringify([marcadorIAM,id,u.senha,acessos(u)]));
+function confereIAM(id,u){
+ const user=auth.currentUser;
+ return !!(user?.emailVerified && user.uid===u?.authUid && u.emailVerificado===true &&
+    u.ativo===true && u.perfilId===id &&
+    (!currentUser||(currentUser.id===id&&currentUser.uid===user.uid&&currentUser.expulsao===expulsao(u))) &&
+    obterNivelAcesso(u)!=='bloqueado');
 }
-async function lembrarIAM(id,u){
- const material=crypto.getRandomValues(new Uint8Array(32));
- const importar=uso=>crypto.subtle.importKey('raw',material,{name:'HMAC',hash:'SHA-256'},false,[uso]);
- const assinatura=await crypto.subtle.sign('HMAC',await importar('sign'),dadosIAM(id,u));
- const chave=await importar('verify');
- material.fill(0);
- const registro={id,chave,assinatura,marca:crypto.randomUUID()};
- await registroIAM('salvar',registro);
- localStorage.setItem(marcadorIAM,registro.marca);
- return registro;
+function expulsao(u){return String(u.sessaoAtiva||'').startsWith('EXPULSO_IAM_')?u.sessaoAtiva:''}
+function pararSessao(){
+ cicloIAM++;geracao++;iamOnline=false;iamPendente=false;
+ pararIAM?.();pararIAM=null;escutas.forEach(f=>f());escutas=[];
+ cancelAnimationFrame(atualizacao);
 }
-async function confereIAM(registro,id,u){
- if(!u?.senha||obterNivelAcesso(u)==='bloqueado')return false;
- if(!registro)return true;
- try{
-   return registro.id===id&&registro.marca===localStorage.getItem(marcadorIAM)&&
-    await crypto.subtle.verify('HMAC',registro.chave,registro.assinatura,dadosIAM(id,u));
- }catch{return false}
-}
-function sairDaAba(){
+async function fazerLogoutSemConfirmacao(msg=''){
  if(encerrandoIAM)return;
- encerrandoIAM=true;cicloIAM++;iamOnline=false;
- pararIAM?.();escutas.forEach(f=>f());geracao++;currentUser=null;sessaoIAM=null;
- document.body.style.visibility='hidden';
- location.reload();
+ encerrandoIAM=true;
+ const recarregar=!!currentUser;
+ pararSessao();currentUser=null;cacheReparos.clear();buscasReparo.clear();empresasDaSessao.clear();listarEmpresas();
+ el('registro-modal').style.display='flex';
+ document.body.classList.add('sem-acesso');
+ el('reg-senha').value='';
+ if(recarregar && msg)sessionStorage.setItem('ativos-aviso',msg);
+ try{await auth.signOut()}catch{mensagemLogin('Feche o aplicativo para encerrar a sessão.');return}
+ if(recarregar){location.reload();return}
+ encerrandoIAM=false;mensagemLogin(msg);liberarFormulario();
 }
-window.addEventListener('storage',e=>{
- if((e.key===marcadorIAM||e.key===null)&&sessaoIAM&&localStorage.getItem(marcadorIAM)!==sessaoIAM.marca)sairDaAba();
-});
-window.addEventListener('pageshow',e=>{
- if(e.persisted)location.reload();
-});
-async function recuperarIAM(){
- try{
-   const marca=localStorage.getItem(marcadorIAM);
-   if(marca){
-     const salvo=await registroIAM('ler');
-     if(salvo?.marca===marca&&typeof salvo.id==='string'&&salvo.id&&!salvo.id.includes('/')){
-       iniciarSessao(salvo.id,salvo);
-       setTimeout(()=>{
-         if(!currentUser&&sessaoIAM===salvo)toast('Aguardando conexão com o IAM. O acesso será retomado automaticamente.');
-       },2500);
-       return;
-     }
+function fazerLogout(){
+ if(confirm('Deseja desconectar neste dispositivo?'))fazerLogoutSemConfirmacao();
+}
+function recuperarIAM(){
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+ const antigo='dexco.ativos.dxapp-ae3e7.login.v1';
+ try{localStorage.removeItem(antigo);indexedDB.deleteDatabase(antigo)}catch{}
+ if(!window.isSecureContext||location.protocol==='file:'||window.top!==window.self){
+   el('esqueci-ativos').disabled=true;
+   mensagemLogin('Abra o endereço HTTPS do aplicativo.');return;
+ }
+ mensagemLogin(sessionStorage.getItem('ativos-aviso')||'');
+ sessionStorage.removeItem('ativos-aviso');
+ auth.onAuthStateChanged(async user=>{
+   if(encerrandoIAM)return;
+   if(currentUser && user?.uid!==currentUser.uid){
+     pararSessao();document.body.classList.add('sem-acesso');location.reload();return;
    }
- }catch{}
- await verificarPrimeiroAcesso();
-}
-function iniciarSessao(id,registro){
- pararIAM?.();
- sessaoIAM=registro;
- const ciclo=++cicloIAM;
- let ordem=0;
- const falha=()=>{
-   if(ciclo!==cicloIAM)return;
-   if(currentUser)return fazerLogoutSemConfirmacao();
-   cicloIAM++;pararIAM?.();iamOnline=false;
-   toast('Não foi possível validar a sessão. Verifique a conexão.','erro');
-   verificarPrimeiroAcesso();
- };
- pararIAM=db.collection('usuarios').doc(id).onSnapshot({includeMetadataChanges:true},async s=>{
-   if(ciclo!==cicloIAM)return;
-   const evento=++ordem;
-   iamOnline=false;
-   if(s.metadata.fromCache||s.metadata.hasPendingWrites){
-     situacao();
-     if(!currentUser)el('situacao').textContent='Aguardando conexão com o IAM';
+   if(!user){liberarFormulario();return}
+   if(currentUser)return;
+   pararSessao();
+   const ciclo=cicloIAM;
+   el('entrar-ativos').disabled=true;
+   if(!user.emailVerified){
+     let aviso='Verifique seu e-mail antes de entrar.';
+     if(confirm('Enviar um e-mail de verificação para sua conta?')){
+       try{await user.sendEmailVerification();aviso='Confira seu e-mail e entre novamente após confirmar.'}
+       catch{aviso='Não foi possível enviar a verificação. Tente novamente mais tarde.'}
+     }
+     if(ciclo===cicloIAM)await fazerLogoutSemConfirmacao(aviso);
      return;
    }
-   const u=s.data();
-   const ok=await confereIAM(registro,id,u);
-   if(ciclo!==cicloIAM||evento!==ordem)return;
-   if(!ok){
-     if(registro&&localStorage.getItem(marcadorIAM)!==registro.marca)return sairDaAba();
-     return fazerLogoutSemConfirmacao();
-   }
-   const proximo=acessos(u);
-   if(currentUser&&JSON.stringify(proximo)!==JSON.stringify(perfis))return fazerLogoutSemConfirmacao();
-   perfis=proximo;
-   if(!permitidas().length)return fazerLogoutSemConfirmacao();
-   iamOnline=true;
-   if(currentUser){situacao();return}
-   currentUser={id,nome:u.nome};usuarios=[];el('registro-modal').style.display='none';
-   atualizarNomeTopo();trocarLinha(permitidas()[0]);configurarSnapshots()
- },falha);
+   mensagemLogin('Validando acesso no IAM…');
+const refConvite=db.collection('iamControle').doc('ativacao').collection('convites').doc(user.email.trim().toLowerCase());
+ try{
+  await db.runTransaction(async tx=>{
+   const p=(await tx.get(refConvite)).data();
+   if(!p?.ativo||!p.nome||!p.perfilId||(p.authUid&&p.authUid!==user.uid)||!(obterNivelAcesso(p)!=='bloqueado'))throw Error('bloqueado');
+   if(!p.authUid)tx.update(refConvite,{authUid:user.uid,emailVerificado:true});
+  });
+ }catch{return fazerLogoutSemConfirmacao('Acesso não liberado. Confira o convite e a permissão com o administrador.')}
+ if(ciclo!==cicloIAM)return;
+   pararIAM=refConvite.onSnapshot({includeMetadataChanges:true},s=>{
+     if(ciclo!==cicloIAM)return;
+     iamPendente=s.metadata.hasPendingWrites;
+     if(s.metadata.fromCache||iamPendente){
+       iamOnline=false;situacao();
+       if(!currentUser)mensagemLogin('Aguardando conexão para confirmar seu acesso…');
+       return;
+     }
+     if(!s.data()?.ativo)return fazerLogoutSemConfirmacao('Seu vínculo com o IAM precisa ser conferido pelo administrador.');
+     const u=s.data(),id=u.perfilId;
+     if(!confereIAM(id,u))return fazerLogoutSemConfirmacao('Acesso encerrado. Confira a autorização no IAM.');
+     const proximo=acessos(u);
+     if(currentUser && (JSON.stringify(proximo)!==JSON.stringify(perfis)||currentUser.normalizado!==(u.ativosLinhasNormalizadas===true))){
+       return fazerLogoutSemConfirmacao('Permissões alteradas. Entre novamente.');
+     }
+     iamOnline=true;perfis=proximo;
+     if(currentUser){currentUser.nome=u.nome;atualizarNomeTopo();situacao(true);return}
+     currentUser={id,uid:user.uid,nome:u.nome,expulsao:expulsao(u),normalizado:u.ativosLinhasNormalizadas===true};
+     document.body.classList.remove('sem-acesso');el('registro-modal').style.display='none';
+     mensagemLogin('');atualizarNomeTopo();trocarLinha(permitidas()[0]);configurarSnapshots();
+     if(permitidas().length===1&&!currentUser.normalizado)toast('Consulta parcial. Há cadastros antigos que precisam de identificação da linha.','erro');
+   },()=>{if(ciclo===cicloIAM)fazerLogoutSemConfirmacao('Não foi possível confirmar o perfil no IAM.')});
+ },()=>mensagemLogin('Falha ao iniciar o login.'));
 }
+async function fazerLogin(){
+ const botao=el('entrar-ativos');
+ if(botao.disabled)return;
+ const email=el('reg-email').value.trim().toLowerCase(),senha=el('reg-senha').value;
+ if(!navigator.onLine)return mensagemLogin('Conecte-se para entrar.');
+ botao.disabled=true;el('lembrar-ativos').disabled=true;mensagemLogin('Entrando…');
+ try{
+   await auth.setPersistence(el('lembrar-ativos').checked?'local':'session');
+   await auth.signInWithEmailAndPassword(email,senha);
+ }catch(e){
+   mensagemLogin(e.code==='auth/network-request-failed'?'Confira sua conexão.':'Não foi possível entrar. Confira seus dados ou recupere a senha.');
+   liberarFormulario();
+ }finally{el('reg-senha').value=''}
+}
+async function recuperarSenha(){
+ const campo=el('reg-email'),btn=el('esqueci-ativos');
+ if(!campo.reportValidity())return;
+ btn.disabled=true;
+ try{
+   await auth.sendPasswordResetEmail(campo.value.trim().toLowerCase());
+   mensagemLogin('Se houver uma conta, confira a caixa de entrada e o spam.');
+ }catch(e){
+   mensagemLogin(e.code==='auth/user-not-found'?'Se houver uma conta, confira a caixa de entrada e o spam.':'Não foi possível solicitar a recuperação. Tente novamente mais tarde.');
+ }finally{btn.disabled=false}
+}
+
 const hierarquiaAreas = {
   "Pátio": ["Pátio Geral"],
   "Utilidades": ["Silos", "Planta de Energia"],
@@ -1185,7 +1276,7 @@ const areasEspeciais = ["Estoque", "Manutenção"];
 let currentUser = null;
 let equipamentos = [];
 let motores = [];
-let usuarios = [];
+
 let areaAtiva = "Linha";
 let subAreaAtiva = "Formadora";
 
@@ -1233,7 +1324,6 @@ function init() {
 }
 
 function obterNivelAcesso(u){const a=acessos(u);return linhas.map(k=>a[k]).find(x=>x!=='bloqueado')||'bloqueado'}
-function atualizarDados(){if(currentUser&&confirm('Reconsultar o inventário no servidor? Isso pode gerar novas leituras.')){fornecedores=null;cacheReparos.clear();configurarSnapshots()}}
 
 function refreshUI() {
   if(!isPageActive("page-visualizacao"))atualizarMetricas();
@@ -1276,12 +1366,6 @@ function fecharSidebar(){
  if(matchMedia('(max-width:860px)').matches){el('servicos').open=false;el('sidebar').scrollTop=0}
 }
 
-async function verificarPrimeiroAcesso(){
- el('registro-modal').style.display='flex';
- try{const snap=await db.collection('usuarios').get({source:'server'});
- usuarios=snap.docs.map(d=>({id:d.id,nome:d.data().nome,permissoes:d.data().permissoes,})).sort((a,b)=>a.nome.localeCompare(b.nome));
- popularSelectUsuarios()}catch(e){toast('Falha ao carregar usuários. Confira a conexão.','erro')}
-}
 
 function atualizarNomeTopo() {
   const name = currentUser ? currentUser.nome : "Aguardando login";
@@ -1289,61 +1373,6 @@ function atualizarNomeTopo() {
   document.getElementById("side-user-name").innerText = name;
 }
 
-function popularSelectUsuarios() {
-  const sel = document.getElementById("reg-nome-select");
-  if (!sel) return;
-  const current = sel.value;
-  sel.innerHTML = `<option value="">-- Escolha o seu nome --</option>`;
-  usuarios.forEach(u => {
-    if (obterNivelAcesso(u) !== 'bloqueado') sel.innerHTML += `<option value="${esc(u.id)}">${esc(u.nome)}</option>`;
-  });
-  sel.value = current;
-  verificarStatusSenhaUsuario();
-}
-
-function verificarStatusSenhaUsuario() {
-  const id = document.getElementById("reg-nome-select").value;
-
-  const confirmInput = document.getElementById("reg-senha-confirm");
-  document.getElementById("reg-senha").value = "";
-  confirmInput.value = "";
-  confirmInput.style.display = "none";
-}
-
-async function fazerLogin() {
-  const id = document.getElementById("reg-nome-select").value;
-  const senha = document.getElementById("reg-senha").value.trim();
-  
-  if(!id||!senha)return alert('Selecione o nome e preencha a senha.');
-  const btn=el('box-login-normal').querySelector('button');if(btn.disabled)return;
-  btn.disabled=true;
-  try{
-    const u=(await db.collection('usuarios').doc(id).get({source:'server'})).data();
-    if(!u||obterNivelAcesso(u)==='bloqueado')return alert('Acesso indisponível.');
-    if(!u.senha)return alert('Ative sua conta no IAM antes de entrar.');
-    if(u.senha!==senha)return alert('Senha incorreta.');
-    let registro=null;
-    try{registro=await lembrarIAM(id,u)}
-    catch{toast('Este navegador não conseguiu manter o login. A sessão vale nesta aba.','erro')}
-    iniciarSessao(id,registro);
-  }catch(e){toast('Não foi possível verificar o acesso no servidor.','erro')}
-  finally{el('reg-senha').value='';btn.disabled=false}
-}
-
-function fazerLogout() {
-  if (confirm("Deseja desconectar e registrar outro usuário neste dispositivo?")) fazerLogoutSemConfirmacao();
-}
-
-function fazerLogoutSemConfirmacao(){
- if(encerrandoIAM)return;
- try{
-   if(!sessaoIAM||localStorage.getItem(marcadorIAM)===sessaoIAM.marca){
-     localStorage.removeItem(marcadorIAM);
-     registroIAM('apagar').catch(()=>{});
-   }
- }catch{}
- sairDaAba();
-}
 
 function role() { return currentUser ? currentUser.role : ""; }
 function isPrivileged() { return role() === "master" || role() === "senior" || role() === "pro"; }
@@ -1520,28 +1549,71 @@ function filtrarRelatorio(filtro){
  const tags=new Set(daLinha().filter(e=>e.macroArea===filtro||hierarquiaAreas[filtro]?.includes(e.area)).map(e=>e.tag));
  return motores.filter(m=>filtro==='Todas'?visivelNaLinha(m):filtro==='Estoque'?m.tipo==='reserva':filtro==='Manutenção'?m.tipo==='manutencao':tags.has(m.tagVinculado));
 }
-let fornecedores=null,consultaFornecedores=null;
-const cacheReparos=new Map();
-async function reparosDe(ids,forcar=false){
- const lista=[...new Set(ids.filter(id=>id&&!id.includes('/')))];
- const falta=lista.filter(id=>forcar||!cacheReparos.has(id)||Date.now()-cacheReparos.get(id).hora>30000);
- const campo=firebase.firestore.FieldPath.documentId();
- for(let i=0;i<falta.length;i+=30){
- const grupo=falta.slice(i,i+30),s=await db.collection('equipamentos_reparo').where(campo,'in',grupo).get({source:'server'});
- const itens=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}]));
- for(const id of grupo)cacheReparos.set(id,{hora:Date.now(),valor:itens.get(id)})}
- return new Map(lista.map(id=>[id,cacheReparos.get(id)?.valor]).filter(([,r])=>r&&r.status!=='concluido'));
+const cacheReparos=new Map(), buscasReparo=new Map(), empresasDaSessao=new Set();
+function invalidarReparo(id){cacheReparos.delete(id);buscasReparo.delete(id)}
+function incluirEmpresa(valor){
+ const nome=String(valor||'').trim();
+ if(nome&&nome!=='A Definir')empresasDaSessao.add(nome);
 }
+function listarEmpresas(){
+ el('list-fornecedores').replaceChildren(...[...empresasDaSessao].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(n=>new Option(n,n)));
+}
+async function buscarReparo(id,forcar=false){
+ const anterior=cacheReparos.get(id),ciclo=geracao;
+ if(!forcar&&anterior&&Date.now()-anterior.hora<30000)return anterior.valor;
+ if(buscasReparo.has(id))return buscasReparo.get(id);
+ const consulta=db.collection('equipamentos_reparo').doc(id).get({source:'server'}).then(d=>{
+   if(ciclo!==geracao||!currentUser||buscasReparo.get(id)!==consulta)throw Error('Dados alterados. Confira o cadastro novamente.');
+   const valor=d.exists?{...d.data(),id}:undefined;
+   if(valor&&valor.categoria!=='Motores')throw Error('Confira a categoria do reparo.');
+   cacheReparos.set(id,{hora:Date.now(),valor});
+   incluirEmpresa(valor?.empresa);
+   return valor;
+ }).finally(()=>{if(buscasReparo.get(id)===consulta)buscasReparo.delete(id)});
+ buscasReparo.set(id,consulta);
+ return consulta;
+}
+async function reparosDe(ids,forcar=false,restritos=null){
+ const lista=[...new Set(ids.filter(id=>id&&!id.includes('/')))],ativos=new Map();
+ for(let i=0;i<lista.length;i+=6){
+   await Promise.all(lista.slice(i,i+6).map(async id=>{
+     let valor;
+     try{valor=await buscarReparo(id,forcar)}
+     catch(e){if(restritos&&e.code==='permission-denied'){restritos.add(id);return}throw e}
+     if(valor&&valor.status!=='concluido')ativos.set(id,valor);
+   }));
+ }
+ return ativos;
+}
+let consultaFornecedores=null,ultimaBuscaEmpresas=0;
 async function carregarFornecedores(){
+ listarEmpresas();
+ if(Date.now()-ultimaBuscaEmpresas<300000)return;
+ const ciclo=geracao;
  try{
- if(!fornecedores||Date.now()-fornecedores.hora>86400000){
- consultaFornecedores??=db.collection('equipamentos_reparo').get({source:'server'}).then(s=>{
- const nomes=new Set(s.docs.map(d=>d.data().empresa?.trim()).filter(v=>v&&v!=='A Definir'));
- fornecedores={hora:Date.now(),nomes};
- }).finally(()=>consultaFornecedores=null);
- await consultaFornecedores}
- el('list-fornecedores').replaceChildren(...[...fornecedores.nomes].sort().map(n=>new Option(n,n)))
- }catch(e){toast('Sugestões de fornecedores indisponíveis.','erro')}
+   consultaFornecedores??=reparosDe(motores.filter(m=>m.tipo==='manutencao').map(m=>m.id))
+    .then(()=>{if(ciclo===geracao)ultimaBuscaEmpresas=Date.now()}).finally(()=>consultaFornecedores=null);
+   await consultaFornecedores;
+   if(ciclo===geracao)listarEmpresas();
+ }catch(e){if(ciclo===geracao)toast('Sugestões incompletas. Você pode digitar o fornecedor.','erro')}
+}
+function exigeConsultaGlobal(){
+ if(permitidas().length!==2)throw Error('A conferência completa exige acesso à FA1 e à FA2. Nenhum dado foi alterado.');
+}
+function historicoGlobal(id){
+ exigeConsultaGlobal();
+ return db.collection('equipamentos').where('historico','array-contains',id).get({source:'server'});
+}
+async function conferirSerialGlobal(serial,id){
+ exigeConsultaGlobal();
+ const r=await db.collection('motores').where('serial','==',serial).limit(2).get({source:'server'});
+ if(r.docs.some(d=>d.id!==id))throw Error('Serializado já associado a outro motor.');
+}
+function motoresDoTag(tag,linha){
+ if(!pode(linha)||!tag)throw Error('Confira a linha do TAG.');
+ let q=db.collection('motores');
+ if(permitidas().length===1||currentUser.normalizado)q=q.where('linha','==',linha);
+ return q.where('tagVinculado','==',tag).get({source:'server'});
 }
 async function salvarEquip(){
   if(!escritaPermitida())return;
@@ -1566,7 +1638,7 @@ async function salvarEquip(){
  catch(e){toast(e.message,'erro')}finally{btn.disabled=false}
 }
 async function relacionados(tx,tag){
- const s=await db.collection('motores').where('tagVinculado','==',tag).get({source:'server'});
+ const s=await motoresDoTag(tag,linhaAtiva);
  const docs=await Promise.all(s.docs.map(d=>tx.get(d.ref)));
  if(docs.some(d=>!d.exists||d.data().tagVinculado!==tag||d.data().linha!==linhaAtiva))throw Error('Confira os vínculos do TAG.');
  return docs;
@@ -1585,11 +1657,12 @@ async function excluirEquipamento(tag){
 async function excluirMotor(id){
   if(!escritaPermitida())return;
  const m=motorIndex.get(id);
+ if(permitidas().length!==2)return toast('Para excluir o motor é preciso conferir o histórico das duas linhas.','erro');
  if(!m||!isPrivileged()||!visivelNaLinha(m)||!confirm('Excluir permanentemente '+id+'?'))return;
  try{await transacao(async tx=>{
  const ref=db.collection('motores').doc(id),s=await tx.get(ref),r=await tx.get(db.collection('equipamentos_reparo').doc(id));
  checarMotor(s.data());if(!s.exists||estadoSap(s.data())!==estadoSap(m)||r.exists&&r.data().status!=='concluido')throw Error('Cadastro alterado ou em reparo.');
- const links=await db.collection('equipamentos').where('historico','array-contains',id).get({source:'server'});
+ const links=await historicoGlobal(id);
  const docs=await Promise.all(links.docs.map(d=>tx.get(d.ref)));
  if(docs.some(d=>!d.exists||!['master','senior'].includes(perfis[d.data().linha])))throw Error('Exclusão exige acesso a todos os vínculos.');
  for(const d of docs)tx.update(d.ref,{historico:camposArray.arrayRemove(id)});
@@ -1656,7 +1729,8 @@ function atualizarInterfaceMotor() {
   document.getElementById("box-manutencao").classList.toggle("hidden", st !== "manutencao");
   if (escolherTag) popularTagsParaVinculo();
   if (st === "manutencao") {
-    carregarFornecedores();
+    listarEmpresas();
+    el('mt-fornecedor').onfocus=carregarFornecedores;
     const anterior = motores.find(m=>m.id === document.getElementById("mt-id-original").value);
     if (anterior?.tipo !== "manutencao" && document.getElementById("data-anterior").checked) mudarDataMotor();
   }
@@ -1699,13 +1773,13 @@ function buscarDadosMotor(id) {
       document.getElementById("mt-tag-vinculo").value = m.tagVinculado;
     }
   } else if (m.tipo === "manutencao") {
-    db.collection("equipamentos_reparo").doc(m.id).get().then(doc => {
-      if (!doc.exists || sessaoBusca !== sessaoMotor || document.getElementById("preview-mt").dataset.motor !== m.id) return;
-      const d=doc.data();
+    buscarReparo(m.id,true).then(d=>{
+      if(!d||sessaoBusca!==sessaoMotor||el('preview-mt').dataset.motor!==m.id)return;
+      listarEmpresas();
       for(const [campo,valor] of Object.entries({"mt-fornecedor":d.empresa==="A Definir"?"":d.empresa,"mt-nota-manutencao":d.nota,"mt-data-envio":d.dataEnvio,"mt-data-prevista":d.dataPrevista})){
         if(!el(campo).dataset.editado&&valor!=null)el(campo).value=valor;
       }
-    });
+    }).catch(()=>{if(sessaoBusca===sessaoMotor)toast('Não foi possível consultar o reparo. Confira a conexão e as permissões.','erro')});
   }
 
   atualizarInterfaceMotor();
@@ -1797,6 +1871,7 @@ async function salvarMotor() {
  
  if(!situacao())return toast('Aguarde a sincronização.','erro');
  if(original?.tipo==='atual'&&original.linha!==linhaAtiva&&!confirm('Transferir o motor da '+original.linha+'?'))return;
+ if(permitidas().length!==2&&serial!==String(original?.serial||''))return toast('Para conferir o serializado, use um perfil com acesso às duas linhas.','erro');
  if(serial&&motores.some(m=>m.serial===serial&&m.id!==(idOriginal||id)))return alert('Serializado já cadastrado.');
   const destino = tipo === "atual" ? tagVinculo : tagOrigem;
   if(destino&&linhaTag(destino)!==linhaAtiva)return toast("Selecione a linha de destino antes de gravar.","erro");
@@ -1900,8 +1975,7 @@ async function salvarMotor() {
 
   try {
     if(serial&&serial!==String(original?.serial||'')){
-      const repetidos=await db.collection('motores').where('serial','==',serial).get({source:'server'});
-      if(repetidos.docs.some(d=>d.id!==(idOriginal||id)))throw Error('Serializado indisponível.');
+      await conferirSerialGlobal(serial,idOriginal||id);
     }
     const mesmoEstado = original && (!idOriginal || id===idOriginal) && original.tipo===tipo &&
       (tipo!=="atual" || original.tagVinculado===tagVinculo) &&
@@ -1958,7 +2032,7 @@ async function salvarMotor() {
         if (destino && !vagas.some(v=>v.tag===destino)) throw Error("O TAG selecionado não está mais disponível.");
         const idsVaga = new Set(retro?vagas.flatMap(v=>v.historico || []):[]);
         if(tipo==='atual'){
-          const vinculados=await db.collection('motores').where('tagVinculado','==',destino).get({source:'server'});
+          const vinculados=await motoresDoTag(destino,linhaTag(destino));
           vinculados.docs.forEach(d=>idsVaga.add(d.id))
         }
         motores.filter(m=>tagsAfetados.includes(m.tagVinculado)).forEach(m=>idsVaga.add(m.id));
@@ -2010,11 +2084,11 @@ async function salvarMotor() {
       await transacao(salvarComLeituras);
     }
     if (document.getElementById("page-cadastro-motor").dataset.sessao===versaoForm && isPageActive("page-cadastro-motor")) fecharForms();
-    cacheReparos.delete(id);if(empresa)fornecedores?.nomes.add(empresa);
+    invalidarReparo(id);incluirEmpresa(empresa);
     toast(historicoApenas ? "Movimentação registrada somente no histórico." : "Motor salvo com sucesso.", "sucesso");
   } catch (e) {
     console.error(e);
-    const detalhe = tagOrigem && tipo === "atual" && (e.code === "unavailable" || !navigator.onLine)
+    const detalhe = e.code==='permission-denied'?'O cadastro ou um vínculo não está autorizado para seu perfil. Confira a linha e as permissões.':tagOrigem && tipo === "atual" && (e.code === "unavailable" || !navigator.onLine)
       ? "Conecte-se à rede para conferir a vaga e tente novamente."
       : e.message || "";
     toast(`Erro ao gravar ativo ${id}. ${detalhe}`.trim(), "erro");
@@ -2406,7 +2480,7 @@ async function excluirItemRevisado(colecao, item) {
       if (!pode(dados.linha)||dados.linha!==linhaAtiva||dados.tipo!=="naoClassificado" || dados.tagVinculado) throw Error("O status ou o TAG do cadastro mudou.");
       const reparo=await tx.get(db.collection("equipamentos_reparo").doc(item.id));
       if (reparo.exists && reparo.data().status!=="concluido") throw Error("Existe reparo em aberto.");
-      const refs=await db.collection("equipamentos").where("historico","array-contains",item.id).get({source:"server"});
+      const refs=await historicoGlobal(item.id);
       const eqs=await Promise.all(refs.docs.map(d=>tx.get(d.ref)));
       if(eqs.some(d=>!d.exists||!["master","senior"].includes(perfis[d.data().linha])))throw Error("Confira as permissões dos vínculos.");const presentes=eqs.filter(d=>d.exists && (d.data().historico || []).includes(item.id));
       const nomes=presentes.map(d=>d.data().tag || d.id).sort();
@@ -2415,7 +2489,7 @@ async function excluirItemRevisado(colecao, item) {
     } else {
       if (dados.linha!==linhaAtiva||(dados.tag || snap.id)!==item.nome || JSON.stringify([...(dados.historico || [])].sort())!==JSON.stringify(item.vinculos))
         throw Error("O TAG ou seu histórico mudou.");
-      const vinculados=await db.collection("motores").where("tagVinculado","==",item.nome).get({source:"server"});
+      const vinculados=await motoresDoTag(item.nome,dados.linha);
       const ids=new Set([...vinculados.docs.map(d=>d.id),...(dados.historico || [])]);
       const docs=await Promise.all([...ids].map(id=>tx.get(db.collection("motores").doc(id))));
       if (docs.some(d=>d.exists && d.data().tagVinculado===item.nome)) throw Error("Há um motor vinculado ao TAG. Confira individualmente.");
@@ -2916,8 +2990,8 @@ async function consultarBaseImportacao(linhas){
  reindexar();
  const vagas=equipamentos.slice(),lista=motores.slice(),porId=indiceSap(lista,m=>chaveCodigoMotor(m.id));
  const ids=linhas.filter(l=>!l.ignorada&&!l.gravada&&!l.apenasTag).map(l=>porId.get(l.id)?.[0]?.id||l.id);
- const reparos=await reparosDe(ids);
- return {motores:lista,vagas,porId,porSerial:indiceSap(lista,m=>String(m.serial||m.id)),
+ const restritos=new Set(),reparos=await reparosDe(ids,false,restritos);
+ return {restritos,motores:lista,vagas,porId,porSerial:indiceSap(lista,m=>String(m.serial||m.id)),
  porTag:indiceSap(vagas,e=>chaveTag(e.tag||e.id)),vagasId:new Map(vagas.map(v=>[v.id,v])),
  ocupacao:indiceSap(lista.filter(m=>m.tipo==='atual'),m=>m.tagVinculado),reparos};
 }
@@ -2945,6 +3019,8 @@ function prepararLinhaImportada(l,base) {
   const problemas = [];
   const p = {l,m,serial,vaga,tag,ocupantes,reparo,problemas,relacionados:[...new Set([...candidatos,...doSerial,...ocupantes])],
     id:m?.id || l.id, fontes:[l], alvo:"", manter:false, fecharReparo:false,vinculosExtras:[]};
+  if(!l.apenasTag&&serial&&serial!==String(m?.serial||'')&&permitidas().length!==2)problemas.push('Conferência de serializado exige acesso às duas linhas.');
+  if(base.restritos?.has(m?.id||l.id))problemas.push('Sem acesso ao reparo. Confira a linha do cadastro.');
   if(l.linhaPlanilha&&l.linhaPlanilha!=='COMUM'&&(!mestre(l.linhaPlanilha)||vaga&&vaga.linha!==l.linhaPlanilha))problemas.push('Confira a linha e a permissão do TAG.');
  if((vaga&&!mestre(vaga.linha))||(m?.tipo==='atual'&&!mestre(m.linha)))problemas.push('Sem permissão Master na linha envolvida.');
  if(l.statusPlanilha&&chaveSap(l.statusPlanilha)==='manutencao'&&m?.tipo!=='manutencao'&&!reparo)problemas.push('Registre o envio para manutenção no cadastro antes de importar.');
@@ -3268,10 +3344,7 @@ async function gravarLinhaImportada(p) {
     const atual=doc?.data() || {};
     checarMotor(doc?.data());if (doc && (doc.exists!==!!m || estadoSap(atual)!==estadoSap(m || {}))) throw Error("O motor mudou desde a prévia.");
     if(m&&m.linha!=='COMUM'&&!mestre(m.linha))throw Error('Sem permissão na origem.');
-    if (p.dados.serial) {
-      const seriais=await motoresRef.where("serial","==",p.serial).get({source:"server"});
-      if (seriais.docs.some(d=>d.id!==id)) throw Error("O serializado já está associado a outro motor.");
-    }
+    if (p.dados.serial) await conferirSerialGlobal(p.serial,id);
     const vinculo=vaga ? vagasRef.doc(vaga.id) : null;
     const tagDoc=vinculo ? await tx.get(vinculo) : null;
     if (tagDoc && (!tagDoc.exists || !mestre(tagDoc.data().linha) || tagDoc.data().linha!==vaga.linha || (tagDoc.data().tag || tagDoc.id)!==tag)) throw Error("O TAG mudou desde a prévia.");
@@ -3289,7 +3362,7 @@ async function gravarLinhaImportada(p) {
     if (p.fecharReparo && aberto && (rep.dataEnvio!==p.reparo.dataEnvio || rep.status!==p.reparo.status)) throw Error("O reparo foi atualizado.");
     let anteriorDoc=null;
     if (vaga && !p.manter && (p.mover || p.associar)) {
-      const ocupacao=await motoresRef.where("tagVinculado","==",tag).get({source:"server"});
+      const ocupacao=await motoresDoTag(tag,vaga.linha);
       const docs=await Promise.all(ocupacao.docs.map(d=>tx.get(d.ref)));
       const ids=docs.filter(d=>d.exists && d.data().tipo==="atual" && d.data().tagVinculado===tag).map(d=>d.id).sort();
       const antes=p.ocupantes.map(o=>o.id).sort();
@@ -3361,7 +3434,7 @@ async function gravarPreviaImportacao(s) {
       document.getElementById("progress-text").textContent="Gravando "+(n+1)+" de "+itens.length;
       document.getElementById("progress-bar-fill").style.width=(100*n/itens.length)+"%";
       try {
-        await gravarLinhaImportada(p);cacheReparos.delete(p.id);
+        await gravarLinhaImportada(p);invalidarReparo(p.id);
         p.fontes.forEach(l=>l.gravada=true); feitos++;
       } catch (e) {
         p.fontes.forEach(l=>l.erro=e.message || "Falha ao gravar. Revise e tente novamente.");

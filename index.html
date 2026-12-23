@@ -503,8 +503,51 @@ body.sem-acesso{overflow:hidden}
 #sync-ativos[data-estado="pendente"]{--ponto:#fb923c}
 #situacao{font-size:13px;color:#fff;font-weight:700}
 #hora-sync{grid-column:2;color:#c2c7d0;font-size:11px;font-variant-numeric:tabular-nums}
-</style></head>
-<body class="sem-acesso">
+</style><style>
+.motor-row .status{padding-right:82px;min-height:32px;display:flex;align-items:center}
+.motor-row .kebab-btn,.copiar-fr{width:38px;height:38px;top:8px;padding:0;display:grid;place-items:center;position:absolute}
+.copiar-fr{right:54px;background:#fff;border:1px solid #cad7d1;border-radius:12px;color:#16553c;cursor:pointer}
+.copiar-fr:active{background:#cdf6dc}
+#editor-ar,#copia-manual{padding:0;border:0;margin:auto;width:min(540px,96vw);max-height:92dvh;background:#f5f6f8;color:#172232;border-radius:21px;box-shadow:0 20px 85px #0004;text-align:left}
+#editor-ar::backdrop,#copia-manual::backdrop{background:#08122199}
+#editor-ar header,#copia-manual header{display:flex;justify-content:space-between;align-items:center;background:#141b24;color:white;padding:14px 16px;position:sticky;top:0;z-index:3}
+#editor-ar h2,#copia-manual h2{font-size:18px;margin:0}
+#editor-ar button,#copia-manual button{font:inherit;font-size:13px;font-weight:700;background:white;color:#182432;border:1px solid #dde3e8;border-radius:11px;min-width:38px;min-height:39px;padding:7px 10px;cursor:pointer}
+#editor-ar .ar-on,#editor-ar .ar-go{background:#125d47;color:white;border-color:#125d47}
+#editor-ar .ar-red{color:#ab2828}
+#editor-ar button:disabled{opacity:.38;cursor:default}
+#editor-ar button:focus-visible,#editor-ar summary:focus-visible{outline:3px solid #209fac}
+#ar-conteudo,#copia-manual section{padding:13px;font-size:14px}
+#ar-conteudo details,.ar-box{background:white;border:1px solid #dce2e9;border-radius:15px;margin:10px 0;overflow:hidden}
+#ar-conteudo summary{padding:14px 12px;cursor:pointer;font-weight:800;overflow-wrap:anywhere}
+#ar-conteudo summary small{float:right;color:#536078;font-weight:600}
+#ar-conteudo details[open] summary{background:#e6f0ed}
+.ar-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:9px;border-top:1px solid #eef1f5}
+.ar-row b{flex:1;min-width:110px;overflow-wrap:anywhere}
+.ar-row small,#ar-conteudo p{display:block;color:#546378;font-weight:500;line-height:1.5;margin:4px 0}
+.ar-bar{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0}
+#ar-conteudo label{display:block;font-weight:700;margin:14px 0 6px}
+#ar-conteudo input:not([type=checkbox]),#ar-conteudo select,#copia-manual textarea{width:100%;min-height:44px;border:1px solid #c7d2db;border-radius:10px;background:#fff;padding:10px;color:#182432;font-size:16px}
+#ar-conteudo label.ar-op{display:flex;gap:10px;align-items:center;padding:10px;margin:0;border-bottom:1px solid #eef1f5;font-size:13px;overflow-wrap:anywhere}
+#ar-conteudo input[type=checkbox]{width:20px;height:20px;flex-shrink:0;accent-color:#125d47}
+#ar-conteudo .ar-box{max-height:36dvh;overflow:auto}
+#ar-aviso{position:sticky;bottom:0;background:#fff4da;color:#813a11;padding:12px;font-size:13px;font-weight:700}
+#ar-aviso:empty{display:none}
+#editor-ar .ar-wide{width:100%}
+#ar-conteudo .ar-op[hidden]{display:none}
+#ar-conteudo .ar-resumo{padding:12px;background:white;border-radius:12px;margin:12px 0;line-height:1.6;overflow-wrap:anywhere}
+#copia-manual textarea{min-height:146px;margin-bottom:10px}
+</style>
+</head>
+<body class="sem-acesso"><dialog id="editor-ar" aria-labelledby="ar-titulo">
+ <header><h2 id="ar-titulo">Gerenciar áreas</h2><button type="button" aria-label="Fechar áreas" onclick="this.closest('dialog').close()">✕</button></header>
+ <div id="ar-conteudo"></div><div role="status" id="ar-aviso"></div>
+</dialog>
+<dialog id="copia-manual" aria-labelledby="cop-titulo">
+ <header><h2 id="cop-titulo">Copiar dados do motor</h2><button type="button" aria-label="Fechar" onclick="this.closest('dialog').close()">✕</button></header>
+ <section><textarea id="cop-texto" readonly aria-label="Dados para WhatsApp"></textarea>Toque e segure o texto selecionado e escolha Copiar.</section>
+</dialog>
+
 
 <aside class="sidebar" id="sidebar">
   <div class="brand">
@@ -526,6 +569,7 @@ body.sem-acesso{overflow:hidden}
   <button id="side-compartilhar" class="side-btn" onclick="abrirModalCompartilhar(); fecharSidebar()"><span>🔗 Compartilhar app</span><span>›</span></button>
   <details id="servicos">
     <summary>⚙　Serviços</summary>
+    <button id="side-areas" class="side-btn" style="display:none" onclick="abrirAreas()"><span>Gerenciar áreas</span><span>›</span></button>
     <button id="side-importar-excel" class="side-btn" onclick="document.getElementById('input-excel-completo').click(); fecharSidebar()" style="display:none;"><span>📋 Importar Excel</span><span>›</span></button>
 <button id="side-exportar-excel" class="side-btn" onclick="abrirModalExportacao('excel'); fecharSidebar()"><span>📊 Exportar Excel</span><span>›</span></button>
 <button id="side-exportar-pdf" class="side-btn" onclick="abrirModalExportacao('pdf'); fecharSidebar()"><span>📄 Exportar PDF</span><span>›</span></button>
@@ -1050,12 +1094,12 @@ function reindexar(){
 }
 function trocarLinha(l){
  if(!pode(l))return;
- linhaAtiva=l;currentUser.role=perfis[l];aplicarPermissoes();
+ linhaAtiva=l;aplicarAr(l);inicializarSelectsAreas();currentUser.role=perfis[l];aplicarPermissoes();
  el('linhas').replaceChildren(...permitidas().map(k=>{
    const b=document.createElement('button');b.className='tab';b.dataset.linha=k;b.textContent=k;return b;
  }));
  el('global-search').value='';chavesPesquisa.forEach(c=>el('busca-'+c).value='');
- selecionarArea('Linha');atualizarOpcoesPesquisa()
+ selecionarArea(Object.hasOwn(hierarquiaAreas,'Linha')?'Linha':Object.keys(hierarquiaAreas)[0]);atualizarOpcoesPesquisa()
 }
 let ultimaSync=null, emGravacao=0, iamPendente=false;
 const pendencias=new Set(), falhas=new Set();
@@ -1129,6 +1173,7 @@ function configurarSnapshots(){
  }
  const eq=db.collection('equipamentos'),mt=db.collection('motores');
  const autorizadas=permitidas();
+ for(const l of autorizadas)ouvirAr(l,ciclo);
  if(autorizadas.length===2){
    ouvir('equipamentos','tags',eq);
    ouvir('motores','inventario',mt);
@@ -1155,7 +1200,8 @@ function confereIAM(id,u){
 }
 function expulsao(u){return String(u.sessaoAtiva||'').startsWith('EXPULSO_IAM_')?u.sessaoAtiva:''}
 function pararSessao(){
- cicloIAM++;geracao++;iamOnline=false;iamPendente=false;
+ cicloIAM++;geracao++;iamOnline=false;
+ modelosAr.clear();prontoAr.clear();el('editor-ar').close();el('copia-manual').close();el('cop-texto').value='';iamPendente=false;
  pararIAM?.();pararIAM=null;escutas.forEach(f=>f());escutas=[];
  cancelAnimationFrame(atualizacao);
 }
@@ -1264,13 +1310,253 @@ async function recuperarSenha(){
  }finally{btn.disabled=false}
 }
 
-const hierarquiaAreas = {
+const estruturaPadrao = {
   "Pátio": ["Pátio Geral"],
   "Utilidades": ["Silos", "Planta de Energia"],
   "Preparação": ["Encolagem", "Lavador", "Desfibrador", "Secador", "Classificador"],
   "Linha": ["Formadora", "Linha de Formação", "Pré-Prensa", "Prensa", "DDS", "SHS", "Exaustão"],
   "Final de Linha": ["Estoque", "Lixadeira", "Serra", "Embalagem"]
 };
+const txtMotor=x=>String(x??'').replace(/\s+/g,' ').trim()||'Não informado';
+function mensagemMotor(m){
+ const eq=m.tipo==='atual'?tagsIndex.get(m.tagVinculado):null;
+ let onde='Não informada';
+ if(m.tipo==='atual')onde=[m.linha,eq?.area,m.tagVinculado].filter(Boolean).map(txtMotor).join(' • ')||'Em operação';
+ if(m.tipo==='reserva')onde='Estoque • '+(camposEstoque(m).endereco||'Endereço não informado');
+ if(m.tipo==='manutencao')onde='Manutenção';
+ const codigo=codigoFR(m.id)?m.id:'Não informado';
+ return ['⚙️ *'+(codigoFR(m.id)?codigo.slice(0,2):'FR/FA')+':* '+codigo,'🔢 *Serializado:* '+txtMotor(m.serial),'📍 *Localização:* '+txtMotor(onde)].join('\n');
+}
+async function copiarMotor(event,id){
+ event.stopPropagation();
+ const m=motorIndex.get(id);
+ if(!m||!currentUser)return toast('Motor indisponível.','erro');
+ const texto=mensagemMotor(m);
+ try{
+   await navigator.clipboard.writeText(texto);
+   toast('Informações copiadas!','sucesso');
+ }catch{
+   const a=el('cop-texto');a.value=texto;el('copia-manual').showModal();a.focus();a.select();a.setSelectionRange(0,texto.length);
+ }
+}
+const modelosAr=new Map(), prontoAr=new Set();
+let hierarquiaAreas=estruturaPadrao;
+const refAr=l=>db.collection('controleAtivos').doc('areas'+l);
+const padraoAr=l=>Object.entries(estruturaPadrao).map(([nome,v])=>({nome,subs:l==='FA2'&&nome==='Utilidades'?[...v,'Prédios MDF2']:[...v]}));
+const modeloAr=l=>modelosAr.get(l)||{versao:0,areas:padraoAr(l)};
+const chaveAr=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const nomeAr=v=>v.replace(/\s+/g,' ').trim();
+function validarAr(areas){
+ if(!Array.isArray(areas)||!areas.length||areas.length>100)throw Error('Mantenha de 1 a 100 áreas.');
+ const macros=new Set(['estoque','manutencao']),subs=new Set();
+ function incluir(n,usados){
+  if(typeof n!=='string'||!n||n.length>60||nomeAr(n)!==n||/[<>\u0000-\u001f]/.test(n)||['__proto__','constructor','prototype'].includes(chaveAr(n)))throw Error('Use um nome válido com até 60 caracteres.');
+  if(usados.has(chaveAr(n)))throw Error('Esse nome já existe ou é reservado. Use outro nome.');
+  usados.add(chaveAr(n));
+ }
+ for(const a of areas){
+  incluir(a.nome,macros);
+  if(!Array.isArray(a.subs)||a.subs.length>200)throw Error('Confira as subáreas.');
+  a.subs.forEach(n=>incluir(n,subs));
+ }
+ if(!subs.size)throw Error('Mantenha ao menos uma subárea.');
+}
+function aplicarAr(l){
+ hierarquiaAreas=Object.fromEntries(modeloAr(l).areas.map(a=>[a.nome,a.subs]));
+ if(!areasEspeciais.includes(areaAtiva)&&!Object.hasOwn(hierarquiaAreas,areaAtiva))areaAtiva=Object.keys(hierarquiaAreas)[0];
+}
+function opcoesAr(){
+ for(const [id,sub] of [['eq-area-main','eq-subarea'],['mt-filtro-area-main','mt-filtro-subarea']]){
+  const sel=el(id),antes=sel.value,s=el(sub).value;
+  sel.replaceChildren(...Object.keys(hierarquiaAreas).map(n=>new Option(n,n)));
+  if(Object.hasOwn(hierarquiaAreas,antes))sel.value=antes;
+  popularSubAreasSelect(sub,sel.value);
+  if(hierarquiaAreas[sel.value]?.includes(s))el(sub).value=s;
+ }
+}
+function ouvirAr(l,ciclo){
+ const k='areas-'+l;
+ estadoRede.set(k,false);
+ escutas.push(refAr(l).onSnapshot({includeMetadataChanges:true},snap=>{
+  if(geracao!==ciclo||snap.metadata.hasPendingWrites)return;
+  const atualizado=!snap.metadata.fromCache;
+  estadoRede.set(k,atualizado);
+  if(atualizado)prontoAr.add(l);else prontoAr.delete(l);
+  const d=snap.exists?snap.data():{versao:0,areas:padraoAr(l)};
+  try{validarAr(d.areas)}catch{estadoRede.set(k,false);prontoAr.delete(l);falhas.add(k);situacao();return toast('Estrutura inválida em '+l+'.','erro')}
+  falhas.delete(k);
+  const mudou=modelosAr.get(l)?.versao!==d.versao;
+  modelosAr.set(l,d);
+  if(mudou&&linhaAtiva===l){
+   aplicarAr(l);opcoesAr();refreshUI();
+   if(el('editor-ar').open&&!salvandoAr){principalAr();avisoAr('Estrutura atualizada em outro dispositivo. Confira os dados.')}
+  }
+  situacao(atualizado);
+ },()=>{
+  if(geracao!==ciclo)return;
+  prontoAr.delete(l);estadoRede.set(k,false);falhas.add(k);situacao();
+  toast('Não foi possível carregar as áreas de '+l+'.','erro');
+ }));
+}
+const painelAr=()=>el('ar-conteudo');
+const avisoAr=t=>el('ar-aviso').textContent=t;
+let salvandoAr=false,planoAr=null,abertaAr=0;
+function botaoAr(acao,texto,i=-1,j=-1,classe='',off=false){
+ return '<button type="button" data-acao="'+acao+'" data-i="'+i+'" data-j="'+j+'" class="'+classe+'" '+(off?'disabled':'')+'>'+texto+'</button>';
+}
+function abrirAreas(){
+ if(!isMaster()||!mestre(linhaAtiva))return;
+ if(!prontoAr.has(linhaAtiva))return toast('Aguarde o carregamento das áreas.','erro');
+ fecharSidebar();abertaAr=0;principalAr();el('editor-ar').showModal();
+}
+function telaAr(html){
+ avisoAr('');painelAr().innerHTML=html;el('editor-ar').scrollTop=0;
+}
+const porSubAr=s=>daLinha().filter(e=>e.area===s);
+function principalAr(){
+ planoAr=null;
+ if(!isMaster()){el('editor-ar').close();return}
+ const a=modeloAr(linhaAtiva).areas;
+ const botoes=(i,j,n)=>botaoAr('up','↑',i,j,'',(j<0?i:j)===0)+botaoAr('down','↓',i,j,'',(j<0?i:j)===n-1)+botaoAr('editar','Renomear',i,j)+botaoAr('excluir','Excluir',i,j,'ar-red');
+ const blocos=a.map(({nome,subs},i)=>'<details '+(i===abertaAr?'open':'')+'><summary>'+esc(nome)+'<small>'+subs.length+(subs.length===1?' subárea':' subáreas')+'</small></summary>'+
+  '<div class="ar-row">'+botoes(i,-1,a.length)+'</div>'+
+  subs.map((s,j)=>'<div class="ar-row"><b>'+esc(s)+'<small>'+porSubAr(s).length+(porSubAr(s).length===1?' TAG':' TAGs')+'</small></b>'+botaoAr('mover','Mover',i,j)+'</div><div class="ar-row">'+botoes(i,j,subs.length)+'</div>').join('')+
+  '<div class="ar-row">'+botaoAr('sub','＋ Adicionar subárea',i,-1,'ar-wide')+'</div></details>').join('');
+ telaAr('<div class="ar-bar">'+linhas.map((l,i)=>botaoAr('linha',l,i,-1,l===linhaAtiva?'ar-on':'',!mestre(l))).join('')+'</div>'+
+ '<p>Estrutura de '+linhaAtiva+' · Toque na área para editar. As setas mudam a ordem.</p><div class="ar-bar">'+botaoAr('nova','＋ Adicionar área',-1,-1,'ar-go')+botaoAr('tags','Mover equipamentos')+'</div>'+blocos);
+}
+function escolherTagsAr(){
+ const itens=daLinha();
+ if(!itens.length)return avisoAr('Não há equipamentos nesta linha.');
+ const opcoes=modeloAr(linhaAtiva).areas.flatMap(a=>a.subs.map(s=>'<option value="'+esc(s)+'">'+esc(a.nome+' / '+s)+'</option>')).join('');
+ telaAr(botaoAr('voltar','‹ Voltar')+'<h3>Mover equipamentos em '+linhaAtiva+'</h3><label for="ar-fonte">Origem</label><select id="ar-fonte"><option value="">Todas as subáreas</option>'+opcoes+'</select><label for="ar-busca">Filtrar por TAG ou descrição</label><input id="ar-busca" type="search"><div class="ar-bar">'+botaoAr('todos','Marcar visíveis')+botaoAr('limpar','Limpar seleção')+'</div><p id="ar-total"></p><div id="ar-lista" class="ar-box"></div><label for="ar-dest">Destino</label><select id="ar-dest"><option value="">Selecione a subárea</option>'+opcoes+'</select><div class="ar-bar">'+botaoAr('revisar','Conferir movimentação',-1,-1,'ar-go ar-wide')+'</div>');
+ const marcados=new Map();
+ function total(){el('ar-total').textContent=marcados.size+' TAGs selecionadas'}
+ function listar(){
+  const q=chaveAr(el('ar-busca').value),s=el('ar-fonte').value;
+  const filtrados=itens.filter(e=>(!s||e.area===s)&&chaveAr([e.tag,e.descricao,e.area].join(' ')).includes(q));
+  el('ar-lista').replaceChildren(...filtrados.map(e=>{
+   const lb=document.createElement('label'),b=document.createElement('input');b.type='checkbox';b.checked=marcados.has(e.id);
+   b.onchange=()=>{if(b.checked)marcados.set(e.id,e);else marcados.delete(e.id);total()};
+   lb.className='ar-op';lb.append(b,document.createTextNode([e.tag,e.area,porVaga.get(e.tag)?.id].filter(Boolean).join(' · ')));return lb;
+  }));
+  el('ar-lista').dataset.vazio=String(!filtrados.length);
+  if(!filtrados.length)el('ar-lista').textContent='Nenhum equipamento encontrado.';
+  total();
+ }
+ el('ar-fonte').onchange=listar;let timerBuscaAr;
+ el('ar-busca').oninput=()=>{clearTimeout(timerBuscaAr);timerBuscaAr=setTimeout(()=>{if(el('ar-busca')===busca)listar()},200)};
+ const busca=el('ar-busca');
+ painelAr().querySelector('[data-acao=todos]').onclick=()=>{listar();el('ar-lista').querySelectorAll('input:not(:checked)').forEach(b=>b.click())};
+ painelAr().querySelector('[data-acao=limpar]').onclick=()=>{marcados.clear();listar()};
+ painelAr().querySelector('[data-acao=revisar]').onclick=()=>{
+  const sub=el('ar-dest').value,macro=acharMacroPorSubarea(sub);
+  if(!sub||!macro||!marcados.size)return avisoAr('Selecione os equipamentos e o destino.');
+  const mudancas=[...marcados.values()].filter(e=>e.area!==sub||e.macroArea!==macro).map(e=>({e,area:sub,macroArea:macro}));
+  if(!mudancas.length)return avisoAr('Todos já estão no destino selecionado.');
+  previaAr('Mover para '+macro+' / '+sub,null,mudancas);
+ };
+ listar();
+}
+function editarAr(acao,i,j){
+ const a=structuredClone(modeloAr(linhaAtiva).areas),grupo=a[i],sub=j>=0,nome=sub?grupo.subs[j]:grupo?.nome;
+ const itens=sub?porSubAr(nome):grupo?daLinha().filter(e=>grupo.subs.includes(e.area)||e.macroArea===nome):[];
+ const mover=acao==='mover',novo=['nova','sub'].includes(acao);
+ const titulo=({nova:'Adicionar área',sub:'Adicionar subárea',editar:'Renomear '+nome,mover:'Mover '+nome,excluir:'Excluir '+nome,up:'Mover para cima',down:'Mover para baixo'})[acao];
+ abertaAr=Math.max(0,i);
+ if(acao==='excluir'){
+  if(itens.length||(!sub&&grupo.subs.length))return avisoAr('Transfira as TAGs e mova ou remova as subáreas antes de excluir.');
+  (sub?grupo.subs:a).splice(sub?j:i,1);
+  return previaAr(titulo,a,[]);
+ }
+ if(acao==='up'||acao==='down'){
+  const lista=sub?grupo.subs:a,k=sub?j:i,d=k+(acao==='up'?-1:1);
+  if(d<0||d>=lista.length)return;
+  [lista[k],lista[d]]=[lista[d],lista[k]];
+  if(!sub)abertaAr=d;
+  return previaAr(titulo+' · '+nome,a,[]);
+ }
+ if(mover&&a.length<2)return avisoAr('Crie a área de destino primeiro.');
+ const campo=mover?'<label for="ar-nome">Área de destino</label><select id="ar-nome">'+a.map((v,k)=>k===i?'':'<option value="'+k+'">'+esc(v.nome)+'</option>').join('')+'</select>':'<label for="ar-nome">Nome</label><input id="ar-nome" maxlength="60" required value="'+esc(novo?'':nome)+'">';
+ telaAr(botaoAr('voltar','‹ Voltar')+'<h3>'+esc(titulo)+'</h3><form id="ar-form">'+campo+'<div class="ar-bar"><button class="ar-go ar-wide">Conferir alteração</button></div></form>');
+ el('ar-nome').focus();
+ el('ar-form').onsubmit=ev=>{
+  ev.preventDefault();
+  try{
+   const v=nomeAr(el('ar-nome').value),b=structuredClone(a),g=b[i];
+   let mudancas=[],dest=v;
+   if(acao==='nova'){b.push({nome:v,subs:[]});abertaAr=b.length-1}
+   else if(acao==='sub')g.subs.push(v);
+   else if(mover){
+    b[+v].subs.push(...g.subs.splice(j,1));abertaAr=+v;dest=b[+v].nome;
+    mudancas=itens.map(e=>({e,area:e.area,macroArea:dest}));
+   }else if(sub){
+    g.subs[j]=v;mudancas=itens.map(e=>({e,area:v,macroArea:g.nome}));
+   }else{
+    g.nome=v;mudancas=itens.map(e=>({e,area:e.area,macroArea:v}));
+   }
+   if(!novo&&!mover&&v===nome)throw Error('O nome não mudou.');
+   if((acao==='sub'||sub&&!mover)&&daLinha().some(e=>e.area===v))throw Error('Já existem TAGs com essa subárea.');
+   previaAr(titulo+' → '+dest,b,mudancas);
+  }catch(err){avisoAr(err.message)}
+ };
+}
+function previaAr(titulo,areas,mudancas){
+ if(areas)validarAr(areas);
+ const l=linhaAtiva;
+ planoAr={l,versao:modeloAr(l).versao,areas,mudancas};
+ const linhasPrev=mudancas.map(({e,area,macroArea})=>'<div class="ar-row"><b>'+esc(e.tag)+'<small>'+esc([e.macroArea,e.area].filter(Boolean).join(' / ')+' → '+[macroArea,area].filter(Boolean).join(' / '))+'</small></b>'+esc(porVaga.get(e.tag)?.id||'Sem motor')+'</div>').join('');
+ const n=mudancas.filter(({e})=>porVaga.has(e.tag)).length;
+ telaAr('<p>'+l+' · Conferência</p><div class="ar-resumo"><strong>'+esc(titulo)+'</strong><p>'+mudancas.length+(mudancas.length===1?' TAG afetada':' TAGs afetadas')+' · '+n+(n===1?' motor instalado':' motores instalados')+'</p>Os vínculos, as datas e o histórico serão mantidos.</div>'+(linhasPrev?'<div class="ar-box">'+linhasPrev+'</div>':'')+'<div class="ar-bar">'+botaoAr('voltar','Cancelar')+botaoAr('salvar','Confirmar e salvar',-1,-1,'ar-go')+'</div>');
+}
+async function salvarAr(){
+ if(salvandoAr||!planoAr)return;
+ const {l,versao,areas,mudancas}=planoAr;
+ if(!mestre(l)||!isMaster()||l!==linhaAtiva||!prontoAr.has(l)||!iamOnline||!situacao()||!navigator.onLine)return avisoAr('Aguarde a sincronização da linha e confira sua permissão.');
+ if(mudancas.some(m=>!bases.equipamentos.has(m.e.id)))return avisoAr('Os equipamentos mudaram. Reabra a prévia.');
+ if(mudancas.length>499)return avisoAr('Mova as TAGs em grupos menores antes de prosseguir. Nenhum dado foi alterado.');
+ if(areas){
+  const removidas=modeloAr(l).areas.filter(a=>!areas.some(v=>v.nome===a.nome));
+  if(removidas.some(a=>daLinha().some(e=>e.macroArea===a.nome&&!mudancas.some(m=>m.e.id===e.id))))return avisoAr('A área recebeu uma TAG. Reabra a prévia.');
+  const novas=new Set(areas.flatMap(a=>a.subs)),anteriores=new Set(modeloAr(l).areas.flatMap(a=>a.subs));
+  const movidas=new Set(mudancas.map(m=>m.e.id));
+  if(daLinha().some(e=>anteriores.has(e.area)&&!novas.has(e.area)&&!movidas.has(e.id)))return avisoAr('A subárea recebeu uma TAG. Reabra a prévia.');
+ }
+ salvandoAr=true;avisoAr('Salvando alterações…');
+ el('editor-ar').querySelectorAll('button').forEach(b=>b.disabled=true);
+ try{
+  await transacao(async tx=>{
+   const ref=refAr(l),anterior=(await tx.get(ref)).data();
+   if((anterior?.versao||0)!==versao||l!==linhaAtiva||!mestre(l))throw Error('conflito');
+   const docs=await Promise.all(mudancas.map(({e})=>tx.get(db.collection('equipamentos').doc(e.id))));
+   docs.forEach((doc,k)=>{
+    const {e,area,macroArea}=mudancas[k],d=doc.data();
+    if(!doc.exists||d.linha!==l||d.tag!==e.tag||d.area!==e.area||d.macroArea!==e.macroArea)throw Error('conflito');
+    tx.update(doc.ref,{area,macroArea});
+   });
+   if(areas)tx.set(ref,{areas,versao:versao+1});
+  });
+  if(areas&&modeloAr(l).versao<=versao){modelosAr.set(l,{areas,versao:versao+1});aplicarAr(l);opcoesAr();refreshUI()}
+  principalAr();avisoAr('Alterações salvas em '+l+'.');
+ }catch(err){avisoAr(err.message==='conflito'?'Os dados mudaram. Cancele e confira novamente.':'Não foi possível salvar. Confira a conexão e as permissões da linha.')}
+ finally{salvandoAr=false;el('editor-ar').querySelector('header button').disabled=false;const botao=painelAr().querySelector('[data-acao=salvar]');if(botao)painelAr().querySelectorAll('button').forEach(b=>b.disabled=false)}
+}
+el('editor-ar').oncancel=ev=>{if(salvandoAr)ev.preventDefault()};
+el('editor-ar').onclose=()=>{planoAr=null;painelAr().replaceChildren()};
+painelAr().onclick=ev=>{
+ const b=ev.target.closest('[data-acao]');
+ if(!b||salvandoAr||!isMaster())return;
+ const {acao,i,j}=b.dataset;
+ try{
+  if(acao==='linha'){if(mestre(linhas[i])){trocarLinha(linhas[i]);abertaAr=0;principalAr()}return}
+  if(acao==='voltar')return principalAr();
+  if(acao==='tags')return escolherTagsAr();
+  if(acao==='salvar')return salvarAr();
+  if(['todos','limpar','revisar'].includes(acao))return;
+  editarAr(acao,+i,+j);
+ }catch(e){avisoAr(e.message)}
+};
+
 const areasEspeciais = ["Estoque", "Manutenção"];
 
 let currentUser = null;
@@ -1387,7 +1673,7 @@ function aplicarPermissoes() {
   document.getElementById("side-revisao").hidden = !priv;
   if (!priv && isPageActive("page-revisao")) { document.getElementById("rev-confirmacao").close(); fecharForms(); }
   show("btn-novo-tag", priv, "block"); 
-  show("side-importar-excel", master);
+  show("side-importar-excel", master);show("side-areas", master);
   show("side-baixar-json", mestreTotal());
   show("side-restaurar-json", mestreTotal());
   
@@ -1451,8 +1737,8 @@ function inicializarSelectsAreas() {
     if (!sel) return;
     sel.innerHTML = Object.keys(hierarquiaAreas).map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join("");
   });
-  popularSubAreasSelect("eq-subarea", "Pátio");
-  popularSubAreasSelect("mt-filtro-subarea", "Pátio");
+  popularSubAreasSelect("eq-subarea", el("eq-area-main").value);
+  popularSubAreasSelect("mt-filtro-subarea", el("mt-filtro-area-main").value);
 }
 
 function popularSubAreasSelect(targetId, macroAreaVal) {
@@ -1622,10 +1908,17 @@ async function salvarEquip(){
  if(!/^AG-[A-Z0-9_-]+$/.test(tag)||!el('eq-subarea').value)return alert('Confira o TAG e a subárea.');
  if((original&&!ant)||(ant&&ant.linha!==linha)||(!isPrivileged()&&mudar))return toast('Operação indisponível.','erro');
  const dados={tag,linha,area:el('eq-subarea').value,macroArea:el('eq-area-main').value,descricao:el('eq-desc').value.trim()};
+ if(isPrivileged()&&!hierarquiaAreas[dados.macroArea]?.includes(dados.area))return toast('Confira a área e a subárea.','erro');
  if(fotoEditada.eq||!original)dados.fotoEquip=fotoEquipTemp;
  btn.disabled=true;
  try{await transacao(async tx=>{
  const ref=db.collection('equipamentos').doc(ant?.id||tag),atual=await tx.get(ref);
+ if(isPrivileged()){
+   const estrutura=(await tx.get(refAr(linha))).data();
+   const grupo=(estrutura?.areas||padraoAr(linha)).find(a=>a.nome===dados.macroArea);
+   if(!grupo?.subs.includes(dados.area))throw Error('A estrutura mudou. Confira a subárea antes de salvar.');
+   if(ant&&atual.exists&&(atual.data().area!==ant.area||atual.data().macroArea!==ant.macroArea))throw Error('A localização mudou. Abra o cadastro novamente.');
+ }
  if(atual.exists!==!!ant||(ant&&atual.data().linha!==linha))throw Error('TAG indisponível ou alterado.');
  if(!mudar){tx.update(ref,isPrivileged()?dados:fotoEditada.eq?{fotoEquip:fotoEquipTemp}:{fotoEquip:atual.data().fotoEquip||''});return}
  const destino=db.collection('equipamentos').doc(tag);
@@ -2308,6 +2601,7 @@ function cardMotorDentro(m, cls, label, photos="", tagContext="", termos=[]) {
 
   const menuId = `menu-${String(m.id).replace(/[^A-Za-z0-9_-]/g,"")}-${Math.random().toString(36).slice(2,7)}`;
   return `<div class="motor-row ${cls}" onclick="if(!event.target.closest('button') && !event.target.closest('.dropdown') && event.target.tagName!=='IMG') abrirHistoricoModal('${arg(m.id)}')">
+    <button type="button" class="copiar-fr" aria-label="Copiar dados de ${esc(codigo)}" title="Copiar para WhatsApp" onclick="copiarMotor(event,'${arg(m.id)}')"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></svg></button>
     <button class="kebab-btn" onclick="toggleDropdown(event,'${menuId}')">⋮</button>
     <div class="dropdown" id="${menuId}">${menu}</div>
     <div class="status ${cls}">${label}</div>

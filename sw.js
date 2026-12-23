@@ -1,4 +1,4 @@
-const CACHE_NAME='dexco-ativos-fa1-fa2-v15';
+const CACHE_NAME='dexco-ativos-fa1-fa2-v16';
 const assets=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./icon-maskable-192.png','./icon-maskable-512.png',...['firebase-app-compat','firebase-auth-compat','firebase-firestore-compat','html5-qrcode.min','jspdf.umd.min','qrious.min','xlsx.full.min'].map(n=>'./lib/'+n+'.js')];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(assets))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(names=>Promise.all(names.filter(k=>(k.startsWith('dexco-ativos-fa1-fa2-')||k==='dexco-ativos-v6')&&k!==CACHE_NAME).map(k=>caches.delete(k))))));

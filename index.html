@@ -3956,13 +3956,21 @@ function copiarLinkApp() {
 #iv-rows article{padding:12px;margin-bottom:7px;background:white;border:1px solid #dae0e7;border-radius:12px}
 #iv-rows label{display:inline-block;margin:8px;font-size:14px}#iv-rows input{width:17px;height:17px;vertical-align:middle}
 #iv-dialog #iv-rows select{width:100%;margin-top:7px}#iv-note{color:#784207}
+
+#iv-dialog .iv-compare{margin-top:8px;border-radius:9px;padding:10px;background:#eff4f7;border-left:3px solid #45738d;color:#152536}
+#iv-dialog .iv-compare p{margin:5px 0 9px;font-size:14px;color:#253e51;line-height:1.45}
+#iv-dialog .iv-compare button{margin:3px 5px 3px 0;min-height:44px;font-weight:600}
+#iv-dialog .iv-compare button[data-do=apply]{background:#143c52;color:white}
+#iv-dialog #iv-rows{overscroll-behavior:contain;min-height:80px}
+#iv-dialog{overflow:auto}
+@media(max-height:590px){#iv-controls{flex:none}#iv-dialog #iv-rows{flex:none;max-height:60dvh}}
 </style>
 <input type="file" accept=".xlsx,.xls" id="iv-file" hidden>
 <dialog id="iv-dialog" aria-label="Importar TAGs e motores">
 <header><strong>Importar TAGs e motores</strong><button id="iv-close">Fechar</button></header>
 <strong id="iv-summary"></strong><div id="iv-note" role="status"></div>
 <div id="iv-controls">
-<nav><input id="iv-query" type="search" placeholder="TAG, FR, serializado ou área" aria-label="Pesquisar"><select id="iv-filter" aria-label="Situação"><option value="all">Todas</option><option value="pending">Conferir</option><option value="ready">Prontas</option></select></nav>
+<nav><input id="iv-query" type="search" placeholder="TAG, FR, serializado ou área" aria-label="Pesquisar"><select id="iv-filter" aria-label="Situação"><option value="all">Todas</option><option value="pending">Conferir</option><option value="same">Já cadastradas</option><option value="kept">Mantidas</option><option value="ready">Prontas</option></select></nav>
 <div id="iv-rows"></div>
 <footer><button id="iv-back" aria-label="Anterior">‹</button><span id="iv-number"></span><button id="iv-next" aria-label="Próxima">›</button><button id="iv-save">Gravar prontas</button></footer>
 </div></dialog>
@@ -4003,37 +4011,162 @@ function importarVagasIH08(){
   }
   return rows;
  }
+ const serial=m=>String(m.serial||(/^\d+$/.test(m.id)?m.id:'')).trim();
+ function current(m){
+  const e=tagsIndex.get(m.tagVinculado),st=camposEstoque(m);
+  return [m.id,'SAP '+(serial(m)||'não informado'),estadosMotor[m.tipo]||m.tipo,m.linha==='COMUM'?'Comum às linhas':m.linha,
+   m.tipo==='reserva'?[st.endereco,st.observacao].filter(Boolean).join(' ')||'Sem endereço':m.tagVinculado,e?.area,m.denominacaoTecnica].filter(Boolean).join(' · ');
+ }
  function check(x){
-  const ids=new Set(),serials=new Set(),tags=new Set(),used=new Set();
-  for(const e of bases.equipamentos.values()){tags.add(chaveTag(e.tag||e.id));tags.add(chaveTag(e.id))}
-  for(const m of bases.motores.values()){
-   ids.add(chaveCodigoMotor(m.id));serials.add(String(m.serial||m.id).trim());
-   if(m.tagVinculado)used.add(chaveTag(m.tagVinculado));
-  }
+  const all=[...bases.motores.values()],eqs=[...bases.equipamentos.values()];
+  const byCode=indiceSap(all,m=>chaveCodigoMotor(m.id)),bySerial=indiceSap(all,serial),places=indiceSap(eqs,e=>chaveTag(e.tag||e.id)),occ=indiceSap(all,m=>chaveTag(m.tagVinculado));
   for(const r of x.rows){
    const loc=r.local.match(/(?:^|-)(?:MDF|FA)([12])(?:-|$)/i);
    r.empty=!r.full||r.status==='Sem retorno'||r.status==='Vaga vazia';
-   r.reason=r.done?'Gravado':r.skip?'Ignorado':r.dup?'TAG, FR/FA ou serializado repetido':
+   Object.assign(r,{same:false,action:'',details:[],block:'',conflict:false,plan:null});
+   r.reason=r.done?'Gravado':r.skip?'Mantido nesta prévia':r.dup?'TAG, FR/FA ou serializado repetido':
     !/^AG-[A-Z0-9_-]{1,100}$/.test(r.tag)?'TAG inválida':
     (r.l&&r.l!==x.line)||(loc&&'FA'+loc[1]!==x.line)||(!r.l&&!loc&&r.full)?'Confira a linha':
-    tags.has(r.tag)||used.has(r.tag)?'TAG existente ou ocupada':
     r.full&&r.empty&&(r.id||r.serial||r.count!=='0')?'Confira o retorno SAP':
     r.full&&!r.empty&&r.status!=='Instalado'?(r.status||'Situação ausente'):
     !r.empty&&(!codigoFR(r.id)||!/^\d+$/.test(r.serial)||r.count!=='1'||!r.local||r.sap.toUpperCase()!==r.local.toUpperCase())?'Identificação ou local divergente':
-    !r.empty&&permitidas().length!==2?'É preciso consultar as duas linhas':
-    !r.empty&&(ids.has(r.id)||serials.has(r.serial))?'Motor ou serializado existente':
-    !r.sub?'Escolha a área':r.full&&r.empty&&!r.confirmed?'Confirme a vaga vazia':'';
+    !r.empty&&permitidas().length!==2?'É preciso consultar as duas linhas':'';
+   if(r.reason)continue;
+   const tags=[...new Set([...(places.get(r.tag)||[]),bases.equipamentos.get(r.tag)].filter(Boolean))];
+   const owners=occ.get(r.tag)||[],codes=byCode.get(r.id)||[],sers=bySerial.get(r.serial)||[];
+   const found=[...new Set([...codes,...sers])],m=found[0],eq=tags[0],old=owners[0];
+   if(!eq&&!old&&!m){
+    r.reason=!r.sub?'Escolha a área':r.full&&r.empty&&!r.confirmed?'Confirme a vaga vazia':'';
+    continue;
+   }
+   r.conflict=true;
+   const matches=m&&codes.includes(m)&&sers.includes(m);
+   for(const e of tags)r.details.push([e.tag,e.linha,e.macroArea,e.area,owners.length?'Ocupada':'Vaga livre'].filter(Boolean).join(' · '));
+   for(const a of new Set([...found,...owners])){
+    const role=[codes.includes(a)&&'FR/FA',sers.includes(a)&&'serializado',owners.includes(a)&&'ocupante'].filter(Boolean);
+    r.details.push(role.join(' + ')+' — '+current(a));
+   }
+   r.reason=found.length>1?'FR/FA e serializado em cadastros distintos':m&&!matches?(codes.length?'FR/FA já cadastrado com outro serializado':'Serializado já cadastrado com outro FR/FA'):
+    old&&old!==m?'TAG ocupada por outro motor':m?'Motor já cadastrado':'TAG já cadastrada';
+   if(r.empty){r.block='A vaga já consta no cadastro.';continue}
+   if(tags.length>1||(eq&&(eq.tag!==r.tag||eq.linha!==x.line))||owners.length>1||(old&&(!eq||old.linha!==x.line||old.tipo!=='atual'))){
+    r.block='Confira a linha e os vínculos da vaga antes de alterar.';continue;
+   }
+   if(found.length>1||m&&!matches){
+    r.block='Confira a placa e o SAP. A importação não troca identificadores divergentes.';continue;
+   }
+   if(m&&(!['atual','reserva'].includes(m.tipo)||m.linha!=='COMUM'&&!mestre(m.linha))){
+    r.block=m.tipo==='manutencao'?'Registre primeiro o retorno da manutenção.':'Confira o estado do motor e a permissão Master na origem.';continue;
+   }
+   const same=!!m&&m===old,origin=m?.tipo==='atual'?tagsIndex.get(m.tagVinculado):null;
+   if(m?.tipo==='atual'&&(!origin||origin.linha!==m.linha)){r.block='Confira a vaga de origem.';continue}
+   if(same){
+    const change=r.desc&&r.desc!==m.denominacaoTecnica;
+    r.same=!change;r.reason=change?'Descrição técnica diferente':'Vínculo já cadastrado';
+    if(!change)continue;
+   }
+   if(!eq&&!r.sub){r.block='Selecione a área para criar a vaga.';continue}
+   r.action=same?'Atualizar cadastro':old?'Substituir ocupante':m?'Transferir motor':'Instalar motor';
+   const mid=m?.id||r.id;
+   const question=same?'Atualizar somente a informação técnica de '+mid+' em '+r.tag+'?\nDe '+(m.denominacaoTecnica||'sem descrição')+'\nPara '+r.desc:
+    [!eq&&'Criar '+r.tag+' em '+x.line+' / '+r.sub+'.',old&&'Enviar '+old.id+' ao estoque comum sem endereço.',m?'Mover '+mid+' de '+(origin?m.linha+' / '+origin.tag:'estoque')+' para '+x.line+' / '+r.tag+'.':'Cadastrar '+mid+' em '+x.line+' / '+r.tag+'.','Serializado '+r.serial+'. Confirmar?'].filter(Boolean).join('\n');
+   r.plan={mid,eq,m,old,origin,same,question};
+   r.signature=JSON.stringify([question,...[m,old].map(a=>a&&[a.id,estadoSap(a)]),...[eq,origin].map(a=>a&&[a.id,a.linha,a.tag,a.area,a.macroArea])]);
   }
  }
+ function comparison(r){
+  if(!r.conflict)return '';
+  return '<section class="iv-compare"><strong>No cadastro atual</strong>'+r.details.map(d=>'<p>'+esc(d)+'</p>').join('')+
+    (r.block?'<p>'+esc(r.block)+'</p>':'')+(r.action?'<button type="button" data-do="apply">'+esc(r.action)+'</button>':'')+
+    (!r.same?'<button type="button" data-do="keep">Manter cadastro</button>':'')+'</section>';
+ }
+ async function resolve(x,r,signature){
+  const {mid,eq,m,old,origin,same}=r.plan;
+  const changed=()=>{throw Error('Cadastro alterado. Confira novamente a prévia.')};
+  const assertPlan=()=>{
+   validar(x);check(x);
+   if(!r.plan||r.signature!==signature||!mestre(x.line)||permitidas().length!==2)changed();
+  };
+  assertPlan();
+  await transacao(async tx=>{
+   assertPlan();
+   const ref=(c,k)=>db.collection(c).doc(k),dest=ref('equipamentos',eq?.id||r.tag),motor=ref('motores',mid);
+   const live=await tx.get(dest);
+   if(live.exists!==!!eq||eq&&['tag','linha','area','macroArea'].some(k=>live.data()[k]!==eq[k]))changed();
+   const cfg=(await tx.get(refAr(x.line))).data()||{versao:0,areas:padraoAr(x.line)};
+   const group=cfg.areas.find(g=>g.subs.includes(r.sub));
+   if(cfg.versao!==x.version||!eq&&!group)changed();
+   const doc=await tx.get(motor);
+   if(doc.exists!==!!m||m&&estadoSap(doc.data())!==estadoSap(m))changed();
+   if(m)checarMotor(doc.data());
+   const occNow=await motoresDoTag(r.tag,x.line);
+   if(occNow.docs.length!==(old?1:0)||old&&occNow.docs[0].id!==old.id)changed();
+   await conferirSerialGlobal(r.serial,mid);
+   const replacement=old&&!same?ref('motores',old.id):null;
+   if(replacement){
+    const previous=await tx.get(replacement);
+    if(!previous.exists||estadoSap(previous.data())!==estadoSap(old))changed();
+    checarMotor(previous.data());
+   }
+   const from=origin&&!same?ref('equipamentos',origin.id):null;
+   if(from){
+    const start=await tx.get(from);
+    if(!start.exists||start.data().tag!==origin.tag||start.data().linha!==m.linha||!mestre(m.linha))changed();
+   }
+   for(const id of new Set([mid,old?.id].filter(Boolean))){
+    const repair=await tx.get(ref('equipamentos_reparo',id));
+    if(repair.exists&&repair.data().status!=='concluido')throw Error(id+' possui reparo aberto. Confira a manutenção.');
+   }
+   assertPlan();
+   const now=new Date().toISOString(),operator=getOperador(),union=(...args)=>camposArray.arrayUnion(...args);
+   const event={linha:origin?.linha||x.line,operador:operator,registradoEm:now,data:now};
+   if(same){
+    tx.update(motor,{denominacaoTecnica:r.desc});return;
+   }
+   if(from)tx.update(from,{historico:union(mid),ultimaMovimentacao:now});
+   if(replacement){
+    tx.update(replacement,{...movimentacao(old,'reserva','',now),localEstoque:'',localizacao:'',observacaoEstoque:'Substituição por '+mid,
+     historicoMovimentacoes:union({...event,linha:x.line,status:'reserva',tagOrigem:r.tag,tagDestino:'',descricao:'Substituído por '+mid+' na importação IH08. Retorno ao estoque.'})});
+   }
+   if(eq)tx.update(dest,{historico:union(...(old?[old.id,mid]:[mid])),ultimaMovimentacao:now});
+   else tx.set(dest,{tag:r.tag,linha:x.line,macroArea:group.nome,area:r.sub,descricao:'',localInstalacaoSAP:r.local,fotoEquip:'',historico:[mid],ultimaMovimentacao:now});
+   const movement={...event,status:'atual',tagOrigem:origin?.tag||'',tagDestino:r.tag,descricao:'Vínculo de '+mid+' com '+r.tag+' confirmado na conferência IH08.'};
+   const patch={tipo:'atual',linha:x.line,tagVinculado:r.tag,localEstoque:'',localizacao:'',observacaoEstoque:'',dataInstalacao:'',historicoMovimentacoes:union(movement)};
+   if(m){
+    if(m.tipo==='reserva')patch.dataSaidaEstoque=now;
+    if(origin)patch.dataSaidaVaga=now;
+    tx.update(motor,patch);
+   }else tx.set(motor,{...patch,id:mid,serial:r.serial,denominacaoTecnica:r.desc,fotoPlaca:'',notas:'',notes:'',historicoMovimentacoes:[movement]});
+  });
+ }
+ $('iv-rows').onclick=async e=>{
+  const b=e.target.closest('button[data-do]'),x=s;
+  if(!b||!x||x.busy)return;
+  const r=x.rows[b.closest('article').dataset.i];
+  if(b.dataset.do==='keep'){r.skip=true;$('iv-note').textContent='Cadastro mantido sem gravação. Use Mantidas para desfazer nesta prévia.';draw();return}
+  if(!r.plan)return;
+  const sig=r.signature;
+  try{
+   validar(x);check(x);
+   if(!r.plan||sig!==r.signature)throw Error('Os dados mudaram. Revise o cartão.');
+   if(!confirm(r.plan.question))return;
+   x.busy=true;$('iv-controls').inert=true;$('iv-close').disabled=true;
+   $('iv-note').textContent='Conferindo '+r.tag+'…';
+   await resolve(x,r,sig);
+   r.done=true;
+   if(s===x)$('iv-note').textContent=r.tag+' atualizada.';
+  }catch(error){if(s===x)$('iv-note').textContent=error.message}
+  finally{if(s===x){x.busy=false;$('iv-controls').inert=false;$('iv-close').disabled=false;draw()}}
+ };
  const pageSize=25;
  function draw(){
   const x=s;if(!x)return;
   check(x);
   const todo=x.rows.filter(r=>!r.reason),saved=x.rows.filter(r=>r.done).length;
-  const pending=x.rows.filter(r=>r.reason&&!r.skip&&!r.done).length;
-  $('iv-summary').textContent=x.line+' · '+x.rows.length+' TAGs · '+todo.length+' prontas ('+todo.filter(r=>!r.empty).length+' com motor) · '+pending+' para conferir · '+saved+' gravadas';
+  const pending=x.rows.filter(r=>r.reason&&!r.skip&&!r.done&&!r.same).length;
+  $('iv-summary').textContent=x.line+' · '+x.rows.length+' TAGs · '+todo.length+' prontas ('+todo.filter(r=>!r.empty).length+' com motor) · '+pending+' para conferir · '+saved+' gravadas · '+x.rows.filter(r=>r.same).length+' já cadastradas · '+x.rows.filter(r=>r.skip).length+' mantidas';
   const filter=$('iv-filter').value,q=norm($('iv-query').value);
-  const list=x.rows.filter(r=>(filter==='all'||(filter==='ready'?!r.reason:r.reason&&!r.skip&&!r.done))&&norm([r.tag,r.area,r.local,r.id,r.serial,r.status].join(' ')).includes(q));
+  const list=x.rows.filter(r=>(filter==='all'||(filter==='same'?r.same:filter==='kept'?r.skip:filter==='ready'?!r.reason:r.reason&&!r.skip&&!r.done&&!r.same))&&norm([r.tag,r.area,r.local,r.id,r.serial,r.status,...r.details].join(' ')).includes(q));
   const pages=Math.max(1,Math.ceil(list.length/pageSize));
   x.page=Math.min(x.page,pages-1);
   $('iv-number').textContent=(x.page+1)+' / '+pages;
@@ -4041,11 +4174,12 @@ function importarVagasIH08(){
   $('iv-save').disabled=!todo.length||x.busy;
   $('iv-save').textContent='Gravar prontas ('+todo.length+')';
   $('iv-rows').innerHTML=list.slice(x.page*pageSize,(x.page+1)*pageSize).map(r=>`<article data-i="${r.n}">
-  <strong>${esc(r.tag)}</strong> · <b style="color:${r.reason&&!r.done?'#92400e':'#066445'}">${esc(r.reason||(r.empty?'Só a vaga':'Vaga + motor'))}</b>
-  <div>${esc([r.l,r.area,r.local].filter(Boolean).join(' · '))}</div>
+  <strong>${esc(r.tag)}</strong> · <b style="color:${r.reason&&!r.done&&!r.same&&!r.skip?'#92400e':'#066445'}">${esc(r.reason||(r.empty?'Só a vaga':'Vaga + motor'))}</b>
+  ${r.conflict?'<div><strong>Na planilha</strong></div>':''}<div>${esc([r.l,r.area,r.local].filter(Boolean).join(' · '))}</div>
   <div>${esc([r.id,r.serial,r.desc,r.status].filter(Boolean).join(' · '))}</div>
-  ${r.done?'':`<select aria-label="Área de ${esc(r.tag)}" data-k="sub"><option value="">Escolha a área</option>${x.subs.map(v=>'<option value="'+esc(v.sub)+'" '+(r.sub===v.sub?'selected':'')+'>'+esc(v.macro+' / '+v.sub)+'</option>').join('')}</select>
-  <label><input type="checkbox" data-k="skip" ${r.skip?'checked':''}> Ignorar</label>
+  ${comparison(r)}
+  ${r.done||r.same||r.conflict&&!r.block.startsWith('Selecione')&&!r.plan?.question.startsWith('Criar ')?'':`<select aria-label="Área de ${esc(r.tag)}" data-k="sub"><option value="">Escolha a área</option>${x.subs.map(v=>'<option value="'+esc(v.sub)+'" '+(r.sub===v.sub?'selected':'')+'>'+esc(v.macro+' / '+v.sub)+'</option>').join('')}</select>
+  <label><input type="checkbox" data-k="skip" ${r.skip?'checked':''}> ${r.skip?'Manter nesta prévia':'Ignorar'}</label>
   ${r.full&&r.empty&&!r.id&&!r.serial&&r.count==='0'?'<label><input type="checkbox" data-k="confirmed" '+(r.confirmed?'checked':'')+'> Confirmei vaga vazia</label>':''}`}</article>`).join('')||'Sem resultados.';
  }
  $('side-vagas').onclick=()=>{try{validar();fecharSidebar();pick.value='';pick.click()}catch(e){toast(e.message,'erro')}};
@@ -4058,7 +4192,7 @@ function importarVagasIH08(){
    const bytes=await f.arrayBuffer();validar(x);
    x.rows=parse(XLSX.read(bytes,{type:'array'}),x);
    $('iv-query').value='';$('iv-filter').value='all';
-   $('iv-note').textContent=x.rows[0].full?'Dados da aba IH08. Apenas novos cadastros.':'Só vagas, sem motores. Para cadastrar os dois, escolha o retorno Motores_TAGs.';
+   $('iv-note').textContent=x.rows[0].full?'Use Conferir para resolver cada conflito. Gravar prontas inclui somente novos cadastros.':'Só vagas, sem motores. Para cadastrar os dois, escolha o retorno Motores_TAGs.';
    draw();dlg.showModal();
   }catch(e){toast(e.message,'erro')}
  };
@@ -4083,7 +4217,7 @@ function importarVagasIH08(){
    x.busy=true;$('iv-controls').inert=true;$('iv-save').disabled=$('iv-close').disabled=true;
    for(let i=0;i<ready.length;i+=8){
     validar(x);
-    const batch=ready.slice(i,i+8);
+    const batch=ready.slice(i,i+8);check(x);if(batch.some(r=>r.reason))throw Error('Um cadastro mudou. Confira a prévia.');
     $('iv-note').textContent='Gravando '+(i+1)+' a '+(i+batch.length)+' de '+ready.length+'…';
     await Promise.all(batch.filter(r=>!r.empty).map(r=>conferirSerialGlobal(r.serial,r.id)));
     await transacao(async tx=>{

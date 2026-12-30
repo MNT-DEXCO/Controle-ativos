@@ -571,7 +571,7 @@ body.sem-acesso{overflow:hidden}
     <summary>⚙　Serviços</summary>
     <button id="side-areas" class="side-btn" style="display:none" onclick="abrirAreas()"><span>Gerenciar áreas</span><span>›</span></button>
     <button id="side-vagas" class="side-btn" style="display:none"><span>Importar TAGs e motores</span><span>›</span></button>
-    <button id="side-importar-excel" class="side-btn" onclick="document.getElementById('input-excel-completo').click(); fecharSidebar()" style="display:none;"><span>📋 Importar Excel</span><span>›</span></button>
+    <button id="side-importar-excel" class="side-btn" onclick="fecharSidebar(); abrirImportacao17()" style="display:none;"><span>📋 Importar Excel</span><span>›</span></button>
 <button id="side-exportar-excel" class="side-btn" onclick="abrirModalExportacao('excel'); fecharSidebar()"><span>📊 Exportar Excel</span><span>›</span></button>
 <button id="side-exportar-pdf" class="side-btn" onclick="abrirModalExportacao('pdf'); fecharSidebar()"><span>📄 Exportar PDF</span><span>›</span></button>
 <button id="side-baixar-json" class="side-btn" onclick="baixarBackup(); fecharSidebar()" style="display:none;"><span>📥 Baixar backup</span><span>›</span></button>
@@ -1201,6 +1201,7 @@ function confereIAM(id,u){
 }
 function expulsao(u){return String(u.sessaoAtiva||'').startsWith('EXPULSO_IAM_')?u.sessaoAtiva:''}
 function pararSessao(){
+ for(const id of ['ax-import','ax-links'])el(id)?.close();
  el('iv-dialog')?.close();
  cicloIAM++;geracao++;iamOnline=false;
  modelosAr.clear();prontoAr.clear();el('editor-ar').close();el('copia-manual').close();el('cop-texto').value='';iamPendente=false;
@@ -2596,6 +2597,7 @@ function cardMotorDentro(m, cls, label, photos="", tagContext="", termos=[]) {
   let menu = `
     <button onclick="gerarPDFMotor('${arg(m.id)}')">📄 Ficha PDF</button>
     <button onclick="editarMotor('${arg(m.id)}')">✏️ Movimentar / Editar</button>
+    <button onclick="abrirVinculos('${arg(m.id)}')">🔗 Vínculos</button>
     <button onclick="abrirHistoricoModal('${arg(m.id)}')">🕒 Ver Linha do Tempo</button>`;
   if (tagContext && m.tipo !== "manutencao") menu += `<button class="success" onclick="subirReservaDireto('${arg(m.id)}','${arg(tagContext)}')">⚡ Colocar em Operação</button>`;
   if (tagContext && isPrivileged()) menu += `<button class="danger" onclick="desvincularHistorico('${arg(m.id)}','${arg(tagContext)}')">❌ Excluir Histórico</button>`;
@@ -2985,10 +2987,12 @@ async function gerarPDFMotor(idMotor) {
     ...(m.tipo !== "atual" && camposEstoque(m).observacao ? [`Observação: ${camposEstoque(m).observacao}`] : []),
     `Notas: ${m.notes || m.notas || "-"}`
   ];
-  lines.forEach(line => { doc.text(line, margin, y); y += 6; });
+  lines.forEach(line=>doc.splitTextToSize(line,180).forEach(part=>{if(y>279){doc.addPage();y=18}doc.text(part,margin,y);y+=6}));
+  if(m.fotoPlaca&&y>222){doc.addPage();y=18}
 
   if (m.fotoPlaca && m.fotoPlaca.startsWith("data:image")) { try { doc.addImage(m.fotoPlaca, "JPEG", margin, y + 4, 48, 48); y += 58; } catch(e) {} }
 
+  y=pdfVinculos(doc,m,y+3);
   y += 4; doc.setFont("helvetica","bold"); doc.text("Histórico de Movimentações", margin, y); y += 6;
   doc.setFont("helvetica","normal"); doc.setFontSize(8);
   const logs = logsOrdenados(m.historicoMovimentacoes).filter(permitidoEvento);
@@ -2996,7 +3000,7 @@ async function gerarPDFMotor(idMotor) {
   logs.forEach(log => {
     if (y > 280) { doc.addPage(); y = 20; }
     const text = `${formatarDataBrasileira(log.data)} | ${log.status || "-"} | ${log.descricao || ""}${log.registradoEm && diaLocal(log.registradoEm)!==diaLocal(log.data) ? " | Lançado em "+formatarDataBrasileira(log.registradoEm) : ""}`;
-    const split = doc.splitTextToSize(text, 180); doc.text(split, margin, y); y += split.length * 4 + 3;
+    const split = doc.splitTextToSize(text, 180); for(const part of split){if(y>280){doc.addPage();y=20}doc.text(part,margin,y);y+=4}y+=3;
   });
   doc.save(`Ficha_Tecnica_${m.id}.pdf`); toast("PDF gerado.", "sucesso");
 }
@@ -3012,6 +3016,15 @@ function abrirModalExportacao(modo) {
   
   document.getElementById("export-title").innerText = modo === 'pdf' ? '📄 Exportar Relatório PDF' : '📊 Exportar Planilha Excel';
   
+  let scope=el('ax-scope');
+  if(!scope){scope=document.createElement('select');scope.id='ax-scope';scope.setAttribute('aria-label','Linha do relatório');sel.after(scope)}
+  scope.innerHTML='<option value="Todas">Todas as linhas permitidas</option>'+permitidas().map(l=>'<option>'+l+'</option>').join('');
+  if(modo==='excel')sel.innerHTML+='<option value="semLocal">Motores sem localização</option><option value="vazias">TAGs sem motores</option>';
+  sel.onchange=()=>{
+   scope.style.display=modo==='excel'&&['semLocal','vazias'].includes(sel.value)?'block':'none';
+   scope.options[0].textContent=sel.value==='semLocal'?'Todas + estoque sem vínculo':'Todas as linhas permitidas';
+   for(const opt of [...scope.options].slice(1))opt.textContent=opt.value+(sel.value==='semLocal'?' · com vínculo':'');
+  };sel.onchange();
   const btn = document.getElementById("btn-confirm-export");
   btn.onclick = () => {
     if(modo === 'pdf') executarExportacaoPDFLote();
@@ -3027,7 +3040,8 @@ async function executarExportacaoExcel() {
   document.getElementById("export-modal").style.display = "none";
   toast("Preparando planilha...", "info");
 
-  if(!situacao())return toast('Aguarde a sincronização.','erro');const listaMotores=filtrarRelatorio(filtro);
+  if(!situacao())return toast('Aguarde a sincronização.','erro');if(['semLocal','vazias'].includes(filtro))return exportarPendencia(filtro,el('ax-scope').value);
+  const listaMotores=filtrarRelatorio(filtro);
 
   if (listaMotores.length === 0) return toast("Nenhum dado encontrado para este filtro.", "erro");
 
@@ -3992,6 +4006,13 @@ function importarVagasIH08(){
   const hdr=(table.shift()||[]).map(norm);
   const fields=['tag','linha','area','localdeinstalacao','frfa','serializadosap','informacaotecnica','situacao','localsap','registrossap'];
   const full=fields.slice(4).some(k=>hdr.includes(k));
+  if(!fields.every(k=>hdr.includes(k))&&(!hdr.includes('tag')||hdr.some(k=>k&&!fields.slice(0,4).includes(k)))){
+   if(hdr.includes('registrossap')||hdr.includes('localsap'))throw Error('Retorno IH08 incompleto. Confira os cabeçalhos.');
+   const input=linhasExcel17(book,'sap');
+   const simple=input.map((r,n)=>({...r,n,full:true,simple:true,status:'Instalado',skip:false,sub:x.subs.find(v=>norm(v.sub)===norm(r.area))?.sub||''}));
+   for(const key of ['tag','id','serial'])for(const group of indiceSap(simple,r=>r[key]).values())if(group.length>1)for(const r of group)r.dup=true;
+   return simple;
+  }
   const expected=full?fields:['tag'];
   if(expected.some(k=>hdr.filter(v=>v===k).length!==1)||(!full&&hdr.some(k=>k&&!fields.slice(0,4).includes(k))))throw Error('Use o retorno Motores_TAGs, a planilha de localização IH08 ou uma coluna TAG.');
   const rows=[];
@@ -4024,12 +4045,12 @@ function importarVagasIH08(){
    const loc=r.local.match(/(?:^|-)(?:MDF|FA)([12])(?:-|$)/i);
    r.empty=!r.full||r.status==='Sem retorno'||r.status==='Vaga vazia';
    Object.assign(r,{same:false,action:'',details:[],block:'',conflict:false,plan:null});
-   r.reason=r.done?'Gravado':r.skip?'Mantido nesta prévia':r.dup?'TAG, FR/FA ou serializado repetido':
+   r.reason=r.done?'Gravado':r.skip?'Mantido nesta prévia':r.invalid?r.invalid:r.dup?'TAG, FR/FA ou serializado repetido':
     !/^AG-[A-Z0-9_-]{1,100}$/.test(r.tag)?'TAG inválida':
-    (r.l&&r.l!==x.line)||(loc&&'FA'+loc[1]!==x.line)||(!r.l&&!loc&&r.full)?'Confira a linha':
+    (r.l&&r.l!==x.line)||(loc&&'FA'+loc[1]!==x.line)||(!r.l&&!loc&&r.full&&!r.simple)?'Confira a linha':
     r.full&&r.empty&&(r.id||r.serial||r.count!=='0')?'Confira o retorno SAP':
     r.full&&!r.empty&&r.status!=='Instalado'?(r.status||'Situação ausente'):
-    !r.empty&&(!codigoFR(r.id)||!/^\d+$/.test(r.serial)||r.count!=='1'||!r.local||r.sap.toUpperCase()!==r.local.toUpperCase())?'Identificação ou local divergente':
+    !r.empty&&(!codigoFR(r.id)||!/^\d+$/.test(r.serial)||(!r.simple&&(r.count!=='1'||!r.local||r.sap.toUpperCase()!==r.local.toUpperCase())))?'Identificação ou local divergente':
     !r.empty&&permitidas().length!==2?'É preciso consultar as duas linhas':'';
    if(r.reason)continue;
    const tags=[...new Set([...(places.get(r.tag)||[]),bases.equipamentos.get(r.tag)].filter(Boolean))];
@@ -4040,7 +4061,7 @@ function importarVagasIH08(){
     continue;
    }
    r.conflict=true;
-   const matches=m&&codes.includes(m)&&sers.includes(m);
+   const matches=m&&codes.includes(m)&&(sers.includes(m)||!serial(m)&&!sers.length);
    for(const e of tags)r.details.push([e.tag,e.linha,e.macroArea,e.area,owners.length?'Ocupada':'Vaga livre'].filter(Boolean).join(' · '));
    for(const a of new Set([...found,...owners])){
     const role=[codes.includes(a)&&'FR/FA',sers.includes(a)&&'serializado',owners.includes(a)&&'ocupante'].filter(Boolean);
@@ -4061,14 +4082,14 @@ function importarVagasIH08(){
    const same=!!m&&m===old,origin=m?.tipo==='atual'?tagsIndex.get(m.tagVinculado):null;
    if(m?.tipo==='atual'&&(!origin||origin.linha!==m.linha)){r.block='Confira a vaga de origem.';continue}
    if(same){
-    const change=r.desc&&r.desc!==m.denominacaoTecnica;
-    r.same=!change;r.reason=change?'Descrição técnica diferente':'Vínculo já cadastrado';
+    const change=!serial(m)||r.desc&&r.desc!==m.denominacaoTecnica;
+    r.same=!change;r.reason=change?'Dados técnicos para atualizar':'Vínculo já cadastrado';
     if(!change)continue;
    }
    if(!eq&&!r.sub){r.block='Selecione a área para criar a vaga.';continue}
    r.action=same?'Atualizar cadastro':old?'Substituir ocupante':m?'Transferir motor':'Instalar motor';
    const mid=m?.id||r.id;
-   const question=same?'Atualizar somente a informação técnica de '+mid+' em '+r.tag+'?\nDe '+(m.denominacaoTecnica||'sem descrição')+'\nPara '+r.desc:
+   const question=same?'Atualizar '+mid+' em '+r.tag+'? Serializado '+r.serial+' · '+(r.desc||m.denominacaoTecnica||'sem descrição'):
     [!eq&&'Criar '+r.tag+' em '+x.line+' / '+r.sub+'.',old&&'Enviar '+old.id+' ao estoque comum sem endereço.',m?'Mover '+mid+' de '+(origin?m.linha+' / '+origin.tag:'estoque')+' para '+x.line+' / '+r.tag+'.':'Cadastrar '+mid+' em '+x.line+' / '+r.tag+'.','Serializado '+r.serial+'. Confirmar?'].filter(Boolean).join('\n');
    r.plan={mid,eq,m,old,origin,same,question};
    r.signature=JSON.stringify([question,...[m,old].map(a=>a&&[a.id,estadoSap(a)]),...[eq,origin].map(a=>a&&[a.id,a.linha,a.tag,a.area,a.macroArea])]);
@@ -4121,7 +4142,7 @@ function importarVagasIH08(){
    const now=new Date().toISOString(),operator=getOperador(),union=(...args)=>camposArray.arrayUnion(...args);
    const event={linha:origin?.linha||x.line,operador:operator,registradoEm:now,data:now};
    if(same){
-    tx.update(motor,{denominacaoTecnica:r.desc});return;
+    tx.update(motor,{serial:r.serial,denominacaoTecnica:r.desc||m.denominacaoTecnica||''});return;
    }
    if(from)tx.update(from,{historico:union(mid),ultimaMovimentacao:now});
    if(replacement){
@@ -4129,10 +4150,12 @@ function importarVagasIH08(){
      historicoMovimentacoes:union({...event,linha:x.line,status:'reserva',tagOrigem:r.tag,tagDestino:'',descricao:'Substituído por '+mid+' na importação IH08. Retorno ao estoque.'})});
    }
    if(eq)tx.update(dest,{historico:union(...(old?[old.id,mid]:[mid])),ultimaMovimentacao:now});
-   else tx.set(dest,{tag:r.tag,linha:x.line,macroArea:group.nome,area:r.sub,descricao:'',localInstalacaoSAP:r.local,fotoEquip:'',historico:[mid],ultimaMovimentacao:now});
+   else tx.set(dest,{tag:r.tag,linha:x.line,macroArea:group.nome,area:r.sub,descricao:r.descricao||'',localInstalacaoSAP:r.local,fotoEquip:'',historico:[mid],ultimaMovimentacao:now});
    const movement={...event,status:'atual',tagOrigem:origin?.tag||'',tagDestino:r.tag,descricao:'Vínculo de '+mid+' com '+r.tag+' confirmado na conferência IH08.'};
    const patch={tipo:'atual',linha:x.line,tagVinculado:r.tag,localEstoque:'',localizacao:'',observacaoEstoque:'',dataInstalacao:'',historicoMovimentacoes:union(movement)};
    if(m){
+    if(!serial(m))patch.serial=r.serial;
+    if(r.desc)patch.denominacaoTecnica=r.desc;
     if(m.tipo==='reserva')patch.dataSaidaEstoque=now;
     if(origin)patch.dataSaidaVaga=now;
     tx.update(motor,patch);
@@ -4230,7 +4253,7 @@ function importarVagasIH08(){
       if(!g)throw Error('Revise a área de '+r.tag);
       const eq=db.collection('equipamentos').doc(r.tag);
       if((await tx.get(eq)).exists)throw Error(r.tag+' já existe. Confira a prévia.');
-      writes.push([eq,{linha:x.line,tag:r.tag,area:r.sub,macroArea:g.nome,descricao:'',fotoEquip:'',historico:r.empty?[]:[r.id],localInstalacaoSAP:r.local}]);
+      writes.push([eq,{linha:x.line,tag:r.tag,area:r.sub,macroArea:g.nome,descricao:r.descricao||'',fotoEquip:'',historico:r.empty?[]:[r.id],localInstalacaoSAP:r.local}]);
       if(!r.empty){
        const motor=db.collection('motores').doc(r.id);
        if((await tx.get(motor)).exists)throw Error(r.id+' já existe. Confira a prévia.');
@@ -4248,6 +4271,276 @@ function importarVagasIH08(){
  };
 }
 importarVagasIH08();
+</script>
+<style>
+.ativos17{width:min(94vw,720px);max-height:90dvh;padding:16px;border:none;border-radius:18px;background:#f5f7fa;color:#142337;font:14px/1.45 system-ui;box-sizing:border-box}
+.ativos17::backdrop{background:#101827ab}
+.ativos17 header,.ativos17 nav,.ativos17 footer{display:flex;align-items:center;gap:6px;justify-content:space-between;margin-bottom:14px}
+.ativos17 header{font-weight:750;font-size:17px}
+.ativos17 button,.ativos17 select{background:white;border:1px solid #d5dee7;border-radius:10px;padding:10px;color:#223347;font:600 13px system-ui;min-height:42px;cursor:pointer;width:auto;margin:0;max-width:100%}
+.ativos17 nav button{flex:1}
+.ativos17 button[aria-pressed=true],.ativos17 .primary{background:#102b38;color:white}
+.ativos17 button:disabled{opacity:.45;cursor:default}
+.ativos17 table{border-collapse:collapse;width:100%;background:white;font-size:13px;table-layout:fixed}
+.ativos17 td,.ativos17 th{padding:10px 5px;border-bottom:1px solid #dde4eb;overflow-wrap:anywhere;text-align:left}
+.ativos17 th{background:#162735;color:white}
+.ativos17 tr.inst{color:#046545;background:#dff6e9;font-weight:bold}
+.ativos17 small{display:block;color:#536475}
+#ax-list{max-height:38dvh;overflow:auto;margin:10px 0}
+#ax-list article{background:white;margin:5px 0;border-radius:10px;padding:10px;overflow-wrap:anywhere}
+#ax-list .warn{border-left:4px solid #d18a22}
+#ax-summary{font-weight:600;margin-top:12px}
+@media(max-width:480px){.ativos17{padding:12px}.ativos17 table{font-size:12px}.ativos17 td,.ativos17 th{padding:8px 3px}.ativos17 button{padding:8px}}
+</style>
+<dialog class="ativos17" id="ax-links"><header><span id="ax-title"></span><button onclick="el('ax-links').close()">Fechar</button></header><div id="ax-data"></div></dialog>
+<dialog class="ativos17" id="ax-import">
+<header><span>Importar Excel</span><button id="ax-close" onclick="el('ax-import').close()">Fechar</button></header>
+<nav id="ax-tabs"><button data-mode="sap">SAP</button><button data-mode="stock">Estoque</button><button data-mode="hist">Histórico</button></nav>
+<p id="ax-help"></p>
+<input type="file" id="ax-file" hidden accept=".xls,.xlsx,.xlsm">
+<button class="primary" id="ax-pick">Escolher planilha</button>
+<button id="ax-model">Baixar modelo</button>
+<button id="ax-legacy">Importação completa anterior</button>
+<div id="ax-summary" role="status"></div><div id="ax-list"></div>
+<footer id="ax-actions"><button id="ax-prev">‹</button><span id="ax-page"></span><button id="ax-next">›</button><button class="primary" id="ax-save">Gravar prontas</button></footer>
+</dialog>
+<script>
+function vinculosMotor(m){
+ const mapa=new Map();
+ for(const e of historicoIndex.get(m.id)||[])mapa.set(e.linha+'|'+e.tag,e);
+ const atual=m.tipo==='atual'&&tagsIndex.get(m.tagVinculado);
+ if(atual)mapa.set(atual.linha+'|'+atual.tag,atual);
+ return [...mapa.values()].sort((a,b)=>Number(b===atual)-Number(a===atual)||a.linha.localeCompare(b.linha)||a.tag.localeCompare(b.tag))
+ .map(e=>[e.linha,e.area||e.macroArea||'-',e.tag,e===atual?'Atual':'Histórico',e.descricao||'']);
+}
+function abrirVinculos(id){
+ const m=motorIndex.get(id);if(!m)return;
+ const rows=vinculosMotor(m);
+ el('ax-title').textContent='Vínculos · '+id;
+ el('ax-data').innerHTML=rows.length?'<table><thead><tr><th style="width:15%">Linha</th><th>Área</th><th style="width:34%">TAG</th><th style="width:24%">Situação</th></tr></thead><tbody>'+
+ rows.map(([l,a,t,s,d])=>'<tr class="'+(s==='Atual'?'inst':'')+'"><td>'+esc(l)+'</td><td>'+esc(a)+'</td><td>'+esc(t)+'<small>'+esc(d)+'</small></td><td>'+s+'</td></tr>').join('')+'</tbody></table>':'Nenhum vínculo registrado nas linhas acessíveis.';
+ el('ax-links').showModal();
+}
+function pdfVinculos(doc,m,y){
+ const rows=vinculosMotor(m),x=[16,39,92,161],w=[20,50,66,32];
+ function header(){
+  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(20,35,55);doc.text('Vínculos do motor',14,y);y+=3;
+  doc.setFillColor(22,39,53);doc.rect(14,y,182,8,'F');doc.setTextColor(255);doc.setFontSize(9);
+  ['Linha','Área','TAG / Descrição','Situação'].forEach((v,i)=>doc.text(v,x[i],y+5.4));y+=8;
+ }
+ if(y>250){doc.addPage();y=18}header();
+ if(!rows.length){doc.setTextColor(60);doc.text('Sem vínculos registrados nas linhas acessíveis.',16,y+6);y+=10}
+ for(const [l,a,t,s,d] of rows){
+  const active=s==='Atual';
+  doc.setFont('helvetica',active?'bold':'normal');doc.setFontSize(9);
+  const cells=[l,a,[t,d].filter(Boolean).join('\n'),s].map((v,i)=>doc.splitTextToSize(v,w[i]));
+  while(cells.some(c=>c.length)){
+   if(y+Math.min(55,Math.max(...cells.map(c=>c.length)))*4+4>281){doc.addPage();y=18;header()}
+   const chunk=cells.map(c=>c.splice(0,55)),h=4+4*Math.max(...chunk.map(c=>c.length));
+   doc.setFont('helvetica',active?'bold':'normal');doc.setFillColor(...(active?[220,246,231]:[244,247,250]));doc.rect(14,y,182,h-.4,'F');
+   doc.setTextColor(...(active?[0,103,66]:[35,47,62]));chunk.forEach((v,i)=>{if(v.length)doc.text(v,x[i],y+5,{lineHeightFactor:1.2})});y+=h;
+  }
+ }
+ doc.setTextColor(0);doc.setFontSize(10);if(y>258){doc.addPage();return 16}return y+5;
+}
+function exportarPendencia(tipo,linha){
+ const livre=tipo==='vazias',todos=linha==='Todas',rows=[],saidas=new Map();
+ for(const m of motores){
+  const logs=logsOrdenados(m.historicoMovimentacoes).filter(permitidoEvento);
+  if(livre){
+   for(const h of logs)if(h.tagOrigem&&!h.somenteHistorico&&h.tagOrigem!==h.tagDestino&&h.data&&(!saidas.has(h.tagOrigem)||String(h.data)>String(saidas.get(h.tagOrigem).data)))saidas.set(h.tagOrigem,{id:m.id,data:h.data});
+   continue;
+  }
+  const st=camposEstoque(m),vs=vinculosMotor(m);
+  if(m.tipo==='atual'||st.endereco||!todos&&m.linha!==linha&&!vs.some(v=>v[0]===linha))continue;
+  const last=logs.find(h=>tagsEvento(h).length);
+  rows.push({'FR/FA':m.id,'Serializado':m.serial||'','Informação técnica':m.denominacaoTecnica||'','Status':estadosMotor[m.tipo]||m.tipo,'Último TAG conhecido':last?tagsEvento(last).at(-1):vs.length===1?vs[0][2]:'','Última movimentação':logs[0]?.data?formatarDataBrasileira(logs[0].data):'','Observações':[st.observacao,m.notes||m.notas].filter(Boolean).join(' · '),'Linhas vinculadas':[...new Set(vs.map(v=>v[0]))].join(', ')});
+ }
+ if(livre)for(const e of equipamentos){
+  if(!todos&&e.linha!==linha||porVaga.has(e.tag))continue;
+  const saida=saidas.get(e.tag);
+  rows.push({Linha:e.linha,'Área':e.macroArea||'','Subárea':e.area||'',TAG:e.tag,'Descrição':e.descricao||'','Último motor instalado':saida?.id||'','Data da última retirada':saida?formatarDataBrasileira(saida.data):''});
+ }
+ if(!rows.length)return toast('Nenhuma pendência neste filtro.','info');
+ const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(rows);
+ ws['!cols']=Object.keys(rows[0]).map(k=>({wch:Math.min(54,Math.max(15,k.length+3,...rows.slice(0,200).map(r=>String(r[k]).length+2)))}));
+ ws['!autofilter']={ref:ws['!ref']};
+ const nome=livre?'TAGs_sem_motores':'Motores_sem_localizacao';
+ XLSX.utils.book_append_sheet(wb,ws,nome);XLSX.writeFile(wb,nome+'_'+linha+'_'+diaLocal(new Date())+'.xlsx');
+}
+function linhasExcel17(book,mode){
+ const rows=[];
+ for(const name of book.SheetNames){
+  const data=XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,defval:'',raw:false,blankrows:true});
+  if(!data.some(row=>row.some(c=>String(c).trim())))continue;
+  const names=['fr fa','fr','fa','motor','codigo motor','codigo do motor','id tecn','identificacao tecnica','n ident tecnica','n de identificacao tecnica','no ident tecnica','techid','technical identification no'];
+  const pos=data.findIndex(row=>row.some(c=>names.includes(chaveSap(c))));
+  if(pos<0)throw Error('Confira a coluna FR/FA na aba '+name+'. Use o modelo da aba selecionada.');
+  const hdr=data[pos].map(chaveSap);
+  for(const [i,row] of data.entries()){
+   if(i<=pos||!row.some(c=>String(c).trim()))continue;
+   function read(...opts){
+    for(const opt of opts){
+     const j=hdr.indexOf(opt);if(j<0)continue;
+     if(hdr.lastIndexOf(opt)!==j)throw Error('Coluna duplicada em '+name+': '+opt);
+     const v=String(row[j]??'').trim();if(v&&v!=='-')return v;
+    }
+    return '';
+   }
+   const id=chaveCodigoMotor(read(...names)),serial=read('serializado sap','serializado','n serializado','no serializado','numero serializado','serial','equipamento','equipam','equipment');
+   const desc=read('informacao tecnica','denominacao do objeto tecnico','descricao do objeto tecnico','description of technical object');
+   const order=read('campo de ordenacao','campo ordenacao','ordenacao','sort field'),sup=read('equipamento superior','equip superior');
+   const location=read('endereco de estoque','endereco','localizacao','local estoque','local de estoque','local')||order;
+   const l=(read('linha')||(/^(FA|MDF)[12]$/i.test(name)?name:'')).toUpperCase().replace(/^MDF/,'FA');
+   const area=read('subarea','area'),local=read('local de instalacao','local instalacao');
+   const explicit=read('tag','tag atual','tag da vaga','vaga','tag do equipamento');
+   const tags=[explicit,sup,order,location].filter(v=>/^AG[- ]?[A-Z0-9]/i.test(v)).map(chaveTag);
+   const list=mode==='hist'&&read('historico de vagas relacionadas')?read('historico de vagas relacionadas').split(/[,;\n]+/).map(chaveTag):[tags[0]||''];
+   const status=chaveSap(read('situacao','status atual','status'));
+   for(const tag of list)rows.push({id,serial,desc,l,area,local,location,tag,descricao:read('descricao do equipamento','descricao da vaga','descricao'),source:name+' · '+(i+1),
+    invalid:mode!=='stock'&&(new Set(tags).size>1||explicit&&!/^AG/i.test(explicit))?'TAGs divergentes':mode==='sap'&&status&&!['instalado','operacao','em operacao','operante','atual'].includes(status)?'Verifique a situação SAP':mode==='stock'&&['instalado','operacao','em operacao','operante','atual'].includes(status)?'Em operação na planilha':''});
+  }
+ }
+ if(!rows.length)throw Error('Planilha sem registros.');
+ return rows;
+}
+function preparar17(rows,hist,line){
+ const all=[...bases.motores.values()],byId=indiceSap(all,m=>chaveCodigoMotor(m.id)),bySerial=indiceSap(all,m=>String(m.serial||(/^\d+$/.test(m.id)?m.id:'')));
+ const places=indiceSap([...bases.equipamentos.values()],e=>chaveTag(e.tag));
+ const ids=indiceSap(rows,r=>r.id),serials=indiceSap(rows,r=>r.serial),tags=indiceSap(rows,r=>r.tag),seen=new Set();
+ const groups=modeloAr(line).areas;
+ for(const r of rows){
+  const codes=byId.get(r.id)||[],sers=bySerial.get(r.serial)||[],eqs=places.get(r.tag)||[];
+  const m=r.m=codes[0],eq=r.eq=eqs[0],related=ids.get(r.id)||[];
+  r.mid=m?.id||r.id;
+  r.unlocated=['nao localizado','sem localizacao','nao localizada'].includes(chaveSap(r.location));
+  r.address=localOficial(r.location);
+  r.serialNew=related.find(v=>v.serial)?.serial||'';
+  const areas=[...new Set((tags.get(r.tag)||[]).map(v=>v.area).filter(Boolean).map(chaveSap))];
+  const groupsFound=groups.flatMap(g=>g.subs.filter(sub=>chaveSap(sub)===areas[0]).map(sub=>({area:sub,macroArea:g.nome})));
+  r.place=groupsFound[0];
+  const key=r.mid+'|'+(hist?r.tag:'');
+  r.error=r.invalid||(!codigoFR(r.id)?'Confira o FR/FA':
+   r.serial&&!/^\d+$/.test(r.serial)?'Serializado inválido':
+   codes.length>1||sers.some(v=>v!==m)||related.some(v=>v.serial&&v.serial!==r.serialNew)||
+   (serials.get(r.serialNew)||[]).some(v=>v.id!==r.id)||m?.serial&&r.serialNew&&String(m.serial)!==r.serialNew?'Conflito de FR/FA ou serializado':
+   m&&m.linha!=='COMUM'&&!pode(m.linha)?'Sem acesso à origem':
+   hist?(!/^AG-[A-Z0-9_-]{1,100}$/.test(r.tag)?'Confira o TAG':
+    r.l&&r.l!==line||eq&&eq.linha!==line||eqs.length>1||/(?:^|-)(?:FA|MDF)[12](?:-|$)/i.test(r.local)&&!new RegExp('(?:^|-)(?:FA|MDF)'+line.slice(-1)+'(?:-|$)','i').test(r.local)?'Confira a linha do TAG':
+    !eq&&(areas.length!==1||groupsFound.length!==1)?'Informe a subárea cadastrada para criar o TAG':''):
+   m&&m.tipo!=='reserva'?'Conflito · '+(estadosMotor[m.tipo]||m.tipo)+' '+(m.tagVinculado||''):
+   !r.address&&!r.unlocated?'Confira a localização (C7, box 5 P2 ou Oficina)':
+   related.some(v=>localOficial(v.location)!==r.address||!r.address&&chaveSap(v.location)!==chaveSap(r.location)||v.desc!==r.desc)?'Dados divergentes para o motor':'');
+  if(r.error)continue;
+  r.same=seen.has(key)||(hist?!!m&&eq?.historico?.includes(r.mid):!!m&&camposEstoque(m).endereco===r.address&&(!r.desc||r.desc===m.denominacaoTecnica)&&(!r.serialNew||r.serialNew===m.serial));
+  seen.add(key);
+ }
+ return rows;
+}
+async function gravar17(x,batch){
+ const hist=x.mode==='hist',line=x.line;
+ const check=()=>{if(currentUser!==x.user||linhaAtiva!==line||!mestre(line)||!iamOnline)throw Error('Acesso ou linha alterada.');exigeConsultaGlobal()};
+ check();
+ const unique=[...new Map(batch.map(r=>[r.mid,r])).values()];
+ for(const r of unique)if(r.serialNew&&!r.m?.serial)await conferirSerialGlobal(r.serialNew,r.mid);
+ await transacao(async tx=>{
+  check();
+  const writes=[],now=new Date().toISOString(),ref=(c,k)=>db.collection(c).doc(k);
+  if(hist){
+   const cfg=(await tx.get(refAr(line))).data()||{versao:0,areas:padraoAr(line)};
+   if(cfg.versao!==x.version)throw Error('As áreas mudaram. Reabra o arquivo.');
+   for(const [tag,items] of indiceSap(batch,r=>r.tag)){
+    const r=items[0],key=ref('equipamentos',r.eq?.id||tag),snap=await tx.get(key),e=snap.data(),ids=[...new Set(items.map(v=>v.mid))];
+    if(snap.exists!==!!r.eq||e&&(e.linha!==line||e.tag!==r.eq.tag))throw Error('TAG alterado · '+tag);
+    if(e)writes.push(()=>tx.update(key,{historico:camposArray.arrayUnion(...ids)}));
+    else writes.push(()=>tx.set(key,{tag,linha:line,...r.place,descricao:r.descricao,fotoEquip:'',historico:ids,localInstalacaoSAP:r.local}));
+   }
+  }
+  for(const r of unique){
+   const key=ref('motores',r.mid),snap=await tx.get(key),m=snap.data();
+   if(snap.exists!==!!r.m||m&&estadoSap(m)!==estadoSap(r.m))throw Error('Cadastro alterado · '+r.mid);
+   if(hist&&m)continue;
+   checarMotor(m);
+   const repair=await tx.get(ref('equipamentos_reparo',r.mid));
+   if(repair.exists&&repair.data().status!=='concluido')throw Error('Reparo aberto · '+r.mid);
+   const patch={};
+   if(!m||r.serialNew)patch.serial=r.serialNew;
+   if(!m||r.desc)patch.denominacaoTecnica=r.desc;
+   if(!hist){
+    patch.localEstoque=r.address;
+    if(r.unlocated)patch.localizacao='';
+    const event={linha:'COMUM',data:now,registradoEm:now,operador:getOperador()||'Master',status:'reserva',tagOrigem:'',tagDestino:'',descricao:'Importação de estoque · '+(m?.localEstoque||'Sem endereço')+' → '+(r.address||'Não localizado')};
+    patch.historicoMovimentacoes=m?camposArray.arrayUnion(event):[event];
+   }
+   if(m)writes.push(()=>tx.update(key,patch));
+   else writes.push(()=>tx.set(key,{id:r.mid,tipo:'reserva',linha:'COMUM',tagVinculado:'',localEstoque:'',observacaoEstoque:'',fotoPlaca:'',notes:'',notas:'',historicoMovimentacoes:[],...patch}));
+  }
+  check();for(const write of writes)write();
+ });
+}
+function abrirImportacao17(){
+ if(!isMaster()||!situacao())return toast('Confira o perfil Master e a sincronização.','erro');
+ const dlg=el('ax-import'),file=el('ax-file'),summary=el('ax-summary'),save=el('ax-save');
+ const x={user:currentUser,line:linhaAtiva,version:modeloAr(linhaAtiva).versao,busy:false};
+ function mode(k){
+  if(x.busy)return;
+  x.mode=k;x.rows=[];x.page=0;file.value='';
+  for(const b of el('ax-tabs').children)b.setAttribute('aria-pressed',b.dataset.mode===k);
+  el('ax-legacy').style.display=k==='sap'?'inline-block':'none';
+  el('ax-help').textContent={sap:x.line+' · Use o retorno IH08 ou o modelo SAP com TAG, FR/FA e serializado. Para TAG novo, informe a subárea. Confira as substituições antes de gravar.',stock:'Estoque comum · Informe FR/FA e localização (C7, box 5 P2 ou Oficina). Motores em operação ou manutenção ficam para conferência.',hist:x.line+' · Uma linha por TAG e motor. Para TAG novo, informe a subárea. Motores novos ficam em estoque sem endereço. Os já cadastrados mantêm a situação atual.'}[k];
+  summary.textContent='';el('ax-list').replaceChildren();el('ax-actions').style.display='none';
+ }
+ function draw(){
+  const ready=x.rows.filter(r=>!r.error&&!r.same&&!r.done),pages=Math.ceil(x.rows.length/30),hist=x.mode==='hist';
+  summary.textContent=[x.name,ready.length+' prontas',new Set(ready.filter(r=>!r.m).map(r=>r.mid)).size+' motores novos',hist&&new Set(ready.filter(r=>!r.eq).map(r=>r.tag)).size+' TAGs novos',ready.filter(r=>r.m).length+' atualizações',x.rows.filter(r=>r.error).length+' pendências / conflitos',x.rows.filter(r=>r.same).length+' sem alteração',x.rows.filter(r=>r.done).length+' gravadas'].filter(Boolean).join(' · ');
+  el('ax-list').innerHTML=x.rows.slice(x.page*30,x.page*30+30).map(r=>'<article class="'+(r.error?'warn':'')+'"><small>'+esc(r.source)+'</small><b>'+esc(r.id+' · '+(hist?r.tag:r.location))+'</b><div>'+esc(r.error||(r.done?'Gravada':r.same?'Sem alteração':[(r.m?'':'Criar motor'),hist&&!r.eq?'Criar TAG · '+r.place.area:'',hist?'Vincular ao histórico':(r.m?.localEstoque||'Sem endereço')+' → '+(r.address||'Não localizado'),r.serial,r.desc].filter(Boolean).join(' · ')))+'</div></article>').join('');
+  el('ax-list').scrollTop=0;el('ax-actions').style.display='flex';el('ax-page').textContent=(x.page+1)+' / '+pages;
+  el('ax-prev').disabled=!x.page;el('ax-next').disabled=x.page>=pages-1;save.disabled=!ready.length;save.textContent='Gravar prontas ('+ready.length+')';
+ }
+ function busy(v){x.busy=v;for(const b of dlg.querySelectorAll('button'))b.disabled=v}
+ dlg.oncancel=e=>{if(x.busy)e.preventDefault()};
+ dlg.onclose=()=>{x.rows=[];file.value='';el('ax-list').replaceChildren()};
+ el('ax-prev').onclick=()=>{x.page--;draw()};el('ax-next').onclick=()=>{x.page++;draw()};
+ el('ax-tabs').onclick=e=>{if(e.target.dataset.mode)mode(e.target.dataset.mode)};
+ el('ax-legacy').onclick=()=>{dlg.close();el('input-excel-completo').click()};
+ el('ax-model').onclick=()=>{
+  const wb=XLSX.utils.book_new(),cols=x.mode==='stock'?['FR/FA','Localização','Serializado','Informação técnica']:['TAG','Linha','Subárea','FR/FA','Serializado','Informação técnica','Descrição da vaga'];
+  const ws=XLSX.utils.aoa_to_sheet([cols]);ws['!cols']=cols.map(()=>({wch:25}));
+  XLSX.utils.book_append_sheet(wb,ws,x.mode==='stock'?'Estoque':x.line);XLSX.writeFile(wb,'Modelo_'+({sap:'SAP',hist:'Historico',stock:'Estoque'}[x.mode])+'.xlsx');
+ };
+ el('ax-pick').onclick=()=>{if(x.mode==='sap'){dlg.close();el('side-vagas').click()}else{file.value='';file.click()}};
+ file.onchange=async()=>{
+  const f=file.files[0];if(!f)return;
+  mode(x.mode);busy(true);summary.textContent='Lendo planilha…';
+  try{
+   const bytes=await f.arrayBuffer();exigeConsultaGlobal();
+   if(!dlg.open||x.user!==currentUser||x.line!==linhaAtiva||!mestre(x.line)||!situacao())throw Error('Verifique a sessão e a sincronização.');
+   reindexar();x.name=f.name;x.rows=preparar17(linhasExcel17(XLSX.read(bytes,{type:'array'}),x.mode),x.mode==='hist',x.line);
+  }catch(e){summary.textContent=e.message}
+  finally{busy(false);if(x.rows.length)draw()}
+ };
+ save.onclick=async()=>{
+  const ready=x.rows.filter(r=>!r.error&&!r.same&&!r.done);
+  if(!ready.length||x.busy||!situacao()||!confirm('Gravar '+ready.length+' linhas prontas de '+x.name+'?'))return;
+  busy(true);let error='';
+  try{
+   for(let i=0;i<ready.length;i+=20){
+    const batch=ready.slice(i,i+20);summary.textContent='Gravando · '+i+' / '+ready.length;
+    await gravar17(x,batch);
+    for(const r of batch)r.done=true;
+    if(x.mode==='hist'){
+     const ids=new Set(batch.map(r=>r.mid)),tags=new Set(batch.map(r=>r.tag));
+     for(const r of ready.slice(i+20)){
+      if(!r.m&&ids.has(r.mid))r.m={tipo:'reserva',linha:'COMUM',serial:r.serialNew,denominacaoTecnica:batch.filter(v=>v.mid===r.mid).at(-1).desc};
+      if(!r.eq&&tags.has(r.tag))r.eq={id:r.tag,tag:r.tag,linha:x.line};
+     }
+    }
+   }
+  }catch(e){error=' · Interrompida. Lotes concluídos mantidos. '+e.message}
+  finally{busy(false);draw();summary.textContent+=error||' · Concluída.'}
+ };
+ mode('sap');dlg.showModal();
+}
 </script>
 </body>
 </html>
